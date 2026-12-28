@@ -1,0 +1,17 @@
+{$API_DOMAIN} {
+	encode zstd gzip {
+		# الأحداث الفورية ما تنضغط، حتى توصل بنفس اللحظة
+		match header Content-Type application/json*
+	}
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy engine:8000 {
+		# عنوان الزبون من الاتصال نفسه، واللي يكتبه الزبون ينمسح
+		header_up X-Forwarded-For {remote_host}
+		flush_interval -1
+	}
+	log {
+		output discard
+	}
+}

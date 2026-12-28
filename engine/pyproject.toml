@@ -1,0 +1,58 @@
+[project]
+name = "ziru-engine"
+version = "1.0.0"
+description = "محرّك ZIRU MALL: الطلبات والفواتير والطباعة"
+requires-python = ">=3.14"
+dependencies = [
+  "fastapi>=0.169,<1",
+  "uvicorn>=0.58,<1",
+  "pydantic>=2.14,<3",
+  "pydantic-settings>=2.16,<3",
+  "psycopg[binary,pool]>=3.3,<4",
+  "pyjwt[crypto]>=2.15,<3",
+  "httpx>=0.29,<1",
+  "fpdf2>=2.9,<3",
+  "uharfbuzz>=0.57,<1",
+  "pypdfium2>=5.16,<6",
+  "pillow>=13,<14",
+  "segno>=1.6,<2",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "pip-audit>=2.10"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "ziru"
+
+[tool.ruff]
+line-length = 150
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "ASYNC", "PTH", "TRY", "PL"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003", "TRY003", "TRY300", "PLR0913", "PLR2004", "PLC0415"]
+
+[tool.ruff.per-file-target-version]
+# حاسبات المحلات بيها Python أقدم
+"**/ziru_print.py" = "py310"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "PLR", "PLW", "PLC", "RUF012", "ASYNC", "N"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header", "fastapi.Path"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "strict"
+pythonVersion = "3.14"
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
+addopts = "-q"

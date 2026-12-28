@@ -1,0 +1,3771 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "ZIRU MALL",
+  "description": "محرّك المول: الطلبات والفواتير والطباعة. الدخول بجلسة Supabase نفسها.",
+  "version": "1"
+ },
+ "paths": {
+  "/v1/catalog": {
+   "get": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "Catalog",
+    "description": "كل المحلات والمنتجات. إذا ما تغيّر شي يرجع 304 بلا بيانات.",
+    "operationId": "catalog_v1_catalog_get",
+    "parameters": [
+     {
+      "name": "if-none-match",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "If-None-Match"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     },
+     "304": {
+      "description": "Not Modified"
+     }
+    }
+   }
+  },
+  "/v1/checkout": {
+   "post": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "Checkout",
+    "description": "طلب من محل أو أكثر بعملية وحدة: لو محل واحد خلصت بضاعته، ولا طلب ينكتب.\nالأسعار والمخزون تتأكد منهم القاعدة. إعادة نفس الطلب بنفس الأرقام ما تكرره.",
+    "operationId": "checkout_v1_checkout_post",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-device-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 32,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع",
+       "title": "X-Device-Key"
+      },
+      "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Checkout"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Orders"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/orders": {
+   "get": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "Orders",
+    "operationId": "orders_v1_orders_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-device-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 32,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع",
+       "title": "X-Device-Key"
+      },
+      "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Orders"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/orders/{oid}/cancel": {
+   "post": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "Cancel",
+    "operationId": "cancel_v1_orders__oid__cancel_post",
+    "parameters": [
+     {
+      "name": "oid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9]{8}$",
+       "title": "Oid"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-device-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 32,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع",
+       "title": "X-Device-Key"
+      },
+      "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/orders/{oid}/reviews": {
+   "post": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "Review",
+    "operationId": "review_v1_orders__oid__reviews_post",
+    "parameters": [
+     {
+      "name": "oid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9]{8}$",
+       "title": "Oid"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-device-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 32,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع",
+       "title": "X-Device-Key"
+      },
+      "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Review"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/orders/{oid}/invoice.pdf": {
+   "get": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "My Invoice",
+    "operationId": "my_invoice_v1_orders__oid__invoice_pdf_get",
+    "parameters": [
+     {
+      "name": "oid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9]{8}$",
+       "title": "Oid"
+      }
+     },
+     {
+      "name": "paper",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "a4",
+        "80",
+        "58"
+       ],
+       "type": "string",
+       "default": "a4",
+       "title": "Paper"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "name": "x-device-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 32,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع",
+       "title": "X-Device-Key"
+      },
+      "description": "رمز جهاز الزبون بلا حساب، نفس tsh_key بالموقع"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/pdf": {}
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/events": {
+   "get": {
+    "tags": [
+     "الزبون"
+    ],
+    "summary": "Events",
+    "description": "يوصل خبر أول ما يغيّر المحل حالة الطلب.",
+    "operationId": "events_v1_events_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/orders": {
+   "get": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Orders",
+    "operationId": "orders_v1_shop_orders_get",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "enum": [
+           "new",
+           "ok",
+           "prep",
+           "ship",
+           "done",
+           "cancel"
+          ],
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date-time"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Orders"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/orders/{oid}/status": {
+   "post": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Set Status",
+    "operationId": "set_status_v1_shop_orders__oid__status_post",
+    "parameters": [
+     {
+      "name": "oid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9]{8}$",
+       "title": "Oid"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetStatus"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Order"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/orders/{oid}/invoice.pdf": {
+   "get": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Invoice",
+    "operationId": "invoice_v1_shop_orders__oid__invoice_pdf_get",
+    "parameters": [
+     {
+      "name": "oid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9]{8}$",
+       "title": "Oid"
+      }
+     },
+     {
+      "name": "paper",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "a4",
+        "80",
+        "58"
+       ],
+       "type": "string",
+       "default": "a4",
+       "title": "Paper"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/pdf": {}
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/orders/{oid}/print": {
+   "post": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Print Order",
+    "description": "يطبع على طابعة وحدة، أو على كل طابعات المحل.",
+    "operationId": "print_order_v1_shop_orders__oid__print_post",
+    "parameters": [
+     {
+      "name": "oid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Z0-9]{8}$",
+       "title": "Oid"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PrintAsk"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Queued"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/events": {
+   "get": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Events",
+    "description": "خط مفتوح: كل طلب جديد أو حالة تتغير توصل بنفس اللحظة.",
+    "operationId": "events_v1_shop_events_get",
+    "parameters": [
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/printers": {
+   "get": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Printers",
+    "operationId": "printers_v1_shop_printers_get",
+    "parameters": [
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/PrinterOut"
+         },
+         "title": "Response Printers V1 Shop Printers Get"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Add Printer",
+    "description": "يربط طابعة. الرمز ينعرض هنا مرة وحدة، والقاعدة تحفظ بصمته بس.",
+    "operationId": "add_printer_v1_shop_printers_post",
+    "parameters": [
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewPrinter"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NewPrinterOut"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/printers/{pid}": {
+   "patch": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Edit Printer",
+    "operationId": "edit_printer_v1_shop_printers__pid__patch",
+    "parameters": [
+     {
+      "name": "pid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Pid"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EditPrinter"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Drop Printer",
+    "description": "يفصل الطابعة، ورمزها يوگف بنفس اللحظة.",
+    "operationId": "drop_printer_v1_shop_printers__pid__delete",
+    "parameters": [
+     {
+      "name": "pid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Pid"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/printers/{pid}/test": {
+   "post": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Test Printer",
+    "operationId": "test_printer_v1_shop_printers__pid__test_post",
+    "parameters": [
+     {
+      "name": "pid",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Pid"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Queued"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/statement": {
+   "get": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Statement",
+    "description": "كشف حساب المحل: الطلبات الواصلة بين تاريخين بتوقيت بغداد. CSV يفتح بإكسل.",
+    "operationId": "statement_v1_shop_statement_get",
+    "parameters": [
+     {
+      "name": "since",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Since"
+      }
+     },
+     {
+      "name": "until",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "title": "Until"
+      }
+     },
+     {
+      "name": "format",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "json",
+        "csv"
+       ],
+       "type": "string",
+       "default": "json",
+       "title": "Format"
+      }
+     },
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "لصاحب المول بس. المحل يشتغل على محله وحده",
+       "title": "Shop"
+      },
+      "description": "لصاحب المول بس. المحل يشتغل على محله وحده"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Statement"
+        }
+       },
+       "text/csv": {}
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/shop/report": {
+   "get": {
+    "tags": [
+     "المحل"
+    ],
+    "summary": "Report",
+    "description": "المبيعات والطلبات المفتوحة والمتأخرة. المحل يشوف محله، وصاحب المول الكل.",
+    "operationId": "report_v1_shop_report_get",
+    "parameters": [
+     {
+      "name": "days",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 90,
+       "minimum": 1,
+       "default": 14,
+       "title": "Days"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Report V1 Shop Report Get"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/print/next": {
+   "get": {
+    "tags": [
+     "الطابعة"
+    ],
+    "summary": "Next Job",
+    "operationId": "next_job_v1_print_next_get",
+    "parameters": [
+     {
+      "name": "wait",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 0,
+       "description": "كم ثانية ينتظر إذا ماكو ورقة",
+       "default": 25,
+       "title": "Wait"
+      },
+      "description": "كم ثانية ينتظر إذا ماكو ورقة"
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/vnd.ziru.escpos": {}
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     },
+     "204": {
+      "description": "ماكو شي"
+     }
+    }
+   }
+  },
+  "/v1/print/{job}": {
+   "post": {
+    "tags": [
+     "الطابعة"
+    ],
+    "summary": "Finish",
+    "description": "الجواب مربوط بنفس المحاولة: جواب متأخر من محاولة قديمة ما يغيّر شي.",
+    "operationId": "finish_v1_print__job__post",
+    "parameters": [
+     {
+      "name": "job",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "title": "Job"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/JobResult"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/admin/audit": {
+   "get": {
+    "tags": [
+     "إدارة المول"
+    ],
+    "summary": "Audit",
+    "description": "سجل التدقيق: منو سوى شنو ومتى. ما ينمسح ولا ينعدل.",
+    "operationId": "audit_v1_admin_audit_get",
+    "parameters": [
+     {
+      "name": "shop",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 40
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Shop"
+      }
+     },
+     {
+      "name": "before",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Audit"
+        }
+       }
+      }
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  },
+  "/v1/admin/events": {
+   "get": {
+    "tags": [
+     "إدارة المول"
+    ],
+    "summary": "Events",
+    "operationId": "events_v1_admin_events_get",
+    "parameters": [
+     {
+      "name": "authorization",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     },
+     "401": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unauthorized"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Forbidden"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Not Found"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Conflict"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Unprocessable Content"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Err"
+        }
+       }
+      },
+      "description": "Too Many Requests"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Audit": {
+    "properties": {
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/AuditRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next"
+     }
+    },
+    "type": "object",
+    "required": [
+     "rows"
+    ],
+    "title": "Audit"
+   },
+   "AuditRow": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "actor": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actor"
+     },
+     "shop_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shop Id"
+     },
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "ref": {
+      "type": "string",
+      "title": "Ref"
+     },
+     "req": {
+      "type": "string",
+      "title": "Req"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "actor",
+     "shop_id",
+     "action",
+     "ref",
+     "req"
+    ],
+    "title": "AuditRow"
+   },
+   "Buyer": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 2,
+      "title": "Name"
+     },
+     "phone": {
+      "type": "string",
+      "pattern": "^07[0-9]{9}$",
+      "title": "Phone"
+     },
+     "addr": {
+      "type": "string",
+      "maxLength": 190,
+      "minLength": 3,
+      "title": "Addr"
+     },
+     "floor": {
+      "type": "string",
+      "maxLength": 20,
+      "title": "Floor",
+      "default": ""
+     },
+     "day": {
+      "type": "integer",
+      "maximum": 4102444800000.0,
+      "minimum": 0.0,
+      "title": "Day",
+      "default": 0
+     },
+     "slot": {
+      "type": "string",
+      "enum": [
+       "",
+       "am",
+       "pm",
+       "ev"
+      ],
+      "title": "Slot",
+      "default": ""
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Note",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "phone",
+     "addr"
+    ],
+    "title": "Buyer"
+   },
+   "Checkout": {
+    "properties": {
+     "cust": {
+      "$ref": "#/components/schemas/Buyer"
+     },
+     "orders": {
+      "items": {
+       "$ref": "#/components/schemas/ShopOrder"
+      },
+      "type": "array",
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Orders"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "cust",
+     "orders"
+    ],
+    "title": "Checkout"
+   },
+   "EditPrinter": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 40,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "paper": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "enum": [
+         58,
+         80
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Paper"
+     },
+     "auto": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string",
+         "enum": [
+          "new",
+          "ok"
+         ]
+        },
+        "type": "array",
+        "uniqueItems": true
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "EditPrinter"
+   },
+   "Err": {
+    "properties": {
+     "error": {
+      "type": "string",
+      "title": "Error"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "type": "object",
+    "required": [
+     "error",
+     "message"
+    ],
+    "title": "Err"
+   },
+   "JobResult": {
+    "properties": {
+     "lease": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Lease"
+     },
+     "ok": {
+      "type": "boolean",
+      "title": "Ok"
+     },
+     "error": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Error",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "lease",
+     "ok"
+    ],
+    "title": "JobResult"
+   },
+   "Line": {
+    "properties": {
+     "i": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+      "title": "I"
+     },
+     "p": {
+      "type": "integer",
+      "maximum": 1000000000.0,
+      "minimum": 0.0,
+      "title": "P",
+      "description": "السعر اللي شافه الزبون. إذا تغيّر ينرفض الطلب"
+     },
+     "q": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 99999.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Q"
+     },
+     "r": {
+      "type": "string",
+      "maxLength": 24,
+      "title": "R",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "i",
+     "p",
+     "q"
+    ],
+    "title": "Line"
+   },
+   "NewPrinter": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "paper": {
+      "type": "integer",
+      "enum": [
+       58,
+       80
+      ],
+      "title": "Paper",
+      "default": 80
+     },
+     "auto": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "new",
+        "ok"
+       ]
+      },
+      "type": "array",
+      "uniqueItems": true,
+      "title": "Auto",
+      "description": "new: ورقة تجهيز أول ما يوصل الطلب. ok: فاتورة أول ما ينقبل",
+      "default": [
+       "ok"
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "NewPrinter"
+   },
+   "NewPrinterOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "token": {
+      "type": "string",
+      "title": "Token",
+      "description": "ينعرض مرة وحدة. ينحط ببرنامج الطباعة بالمحل"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "token"
+    ],
+    "title": "NewPrinterOut"
+   },
+   "Order": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "shopId": {
+      "type": "string",
+      "title": "Shopid"
+     },
+     "shopName": {
+      "type": "string",
+      "title": "Shopname"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "new",
+       "ok",
+       "prep",
+       "ship",
+       "done",
+       "cancel"
+      ],
+      "title": "Status"
+     },
+     "hist": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "type": "array",
+      "title": "Hist"
+     },
+     "created": {
+      "type": "integer",
+      "title": "Created"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/OutLine"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "fee": {
+      "type": "number",
+      "title": "Fee"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "cust": {
+      "$ref": "#/components/schemas/OutBuyer"
+     },
+     "rv": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Rv",
+      "default": {}
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "shopId",
+     "shopName",
+     "status",
+     "hist",
+     "created",
+     "items",
+     "fee",
+     "total",
+     "cust"
+    ],
+    "title": "Order"
+   },
+   "Orders": {
+    "properties": {
+     "orders": {
+      "items": {
+       "$ref": "#/components/schemas/Order"
+      },
+      "type": "array",
+      "title": "Orders"
+     },
+     "next": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next",
+      "description": "حطه بـbefore حتى تجيب اللي قبله"
+     }
+    },
+    "type": "object",
+    "required": [
+     "orders"
+    ],
+    "title": "Orders"
+   },
+   "OutBuyer": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "phone": {
+      "type": "string",
+      "title": "Phone"
+     },
+     "addr": {
+      "type": "string",
+      "title": "Addr"
+     },
+     "floor": {
+      "type": "string",
+      "title": "Floor",
+      "default": ""
+     },
+     "day": {
+      "type": "integer",
+      "title": "Day",
+      "default": 0
+     },
+     "slot": {
+      "type": "string",
+      "title": "Slot",
+      "default": ""
+     },
+     "note": {
+      "type": "string",
+      "title": "Note",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "phone",
+     "addr"
+    ],
+    "title": "OutBuyer"
+   },
+   "OutLine": {
+    "properties": {
+     "i": {
+      "type": "string",
+      "title": "I"
+     },
+     "n": {
+      "type": "string",
+      "title": "N"
+     },
+     "u": {
+      "type": "string",
+      "title": "U"
+     },
+     "d": {
+      "type": "string",
+      "title": "D"
+     },
+     "p": {
+      "type": "number",
+      "title": "P"
+     },
+     "q": {
+      "type": "number",
+      "title": "Q"
+     },
+     "r": {
+      "type": "string",
+      "title": "R",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "i",
+     "n",
+     "u",
+     "d",
+     "p",
+     "q"
+    ],
+    "title": "OutLine"
+   },
+   "PrintAsk": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "ticket",
+       "invoice"
+      ],
+      "title": "Kind",
+      "default": "invoice"
+     },
+     "printer": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Printer"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "PrintAsk"
+   },
+   "PrinterOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "paper": {
+      "type": "integer",
+      "title": "Paper"
+     },
+     "auto": {
+      "items": {
+       "type": "string",
+       "enum": [
+        "new",
+        "ok"
+       ]
+      },
+      "type": "array",
+      "title": "Auto"
+     },
+     "online": {
+      "type": "boolean",
+      "title": "Online"
+     },
+     "waiting": {
+      "type": "integer",
+      "title": "Waiting"
+     },
+     "failed": {
+      "type": "integer",
+      "title": "Failed"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "paper",
+     "auto",
+     "online",
+     "waiting",
+     "failed",
+     "created_at"
+    ],
+    "title": "PrinterOut"
+   },
+   "Queued": {
+    "properties": {
+     "queued": {
+      "type": "integer",
+      "title": "Queued"
+     }
+    },
+    "type": "object",
+    "required": [
+     "queued"
+    ],
+    "title": "Queued"
+   },
+   "Review": {
+    "properties": {
+     "item": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+      "title": "Item"
+     },
+     "stars": {
+      "type": "integer",
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Stars"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 300,
+      "title": "Text",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "item",
+     "stars"
+    ],
+    "title": "Review"
+   },
+   "SetStatus": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "prep",
+       "ship",
+       "done",
+       "cancel"
+      ],
+      "title": "Status"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "SetStatus"
+   },
+   "ShopOrder": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{8}$",
+      "title": "Id"
+     },
+     "shop": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+      "title": "Shop"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Line"
+      },
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "title": "Items"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Note",
+      "default": ""
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "shop",
+     "items"
+    ],
+    "title": "ShopOrder"
+   },
+   "Statement": {
+    "properties": {
+     "shop": {
+      "type": "string",
+      "title": "Shop"
+     },
+     "since": {
+      "type": "string",
+      "format": "date",
+      "title": "Since"
+     },
+     "until": {
+      "type": "string",
+      "format": "date",
+      "title": "Until"
+     },
+     "orders": {
+      "type": "integer",
+      "title": "Orders"
+     },
+     "canceled": {
+      "type": "integer",
+      "title": "Canceled"
+     },
+     "goods": {
+      "type": "number",
+      "title": "Goods"
+     },
+     "fee": {
+      "type": "number",
+      "title": "Fee"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "rows": {
+      "items": {
+       "$ref": "#/components/schemas/StatementRow"
+      },
+      "type": "array",
+      "title": "Rows"
+     }
+    },
+    "type": "object",
+    "required": [
+     "shop",
+     "since",
+     "until",
+     "orders",
+     "canceled",
+     "goods",
+     "fee",
+     "total",
+     "rows"
+    ],
+    "title": "Statement"
+   },
+   "StatementRow": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "At"
+     },
+     "customer": {
+      "type": "string",
+      "title": "Customer"
+     },
+     "goods": {
+      "type": "number",
+      "title": "Goods"
+     },
+     "fee": {
+      "type": "number",
+      "title": "Fee"
+     },
+     "total": {
+      "type": "number",
+      "title": "Total"
+     },
+     "invoice": {
+      "type": "string",
+      "title": "Invoice",
+      "default": ""
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "at",
+     "customer",
+     "goods",
+     "fee",
+     "total"
+    ],
+    "title": "StatementRow"
+   },
+   "Step": {
+    "properties": {
+     "s": {
+      "type": "string",
+      "enum": [
+       "new",
+       "ok",
+       "prep",
+       "ship",
+       "done",
+       "cancel"
+      ],
+      "title": "S"
+     },
+     "t": {
+      "type": "integer",
+      "title": "T"
+     }
+    },
+    "type": "object",
+    "required": [
+     "s",
+     "t"
+    ],
+    "title": "Step"
+   }
+  }
+ }
+}
