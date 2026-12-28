@@ -26,4 +26,6 @@ jobs:
       - run: uv run ruff format --check src tests ../agent
       - run: uv run pyright
       - run: uv run pytest
-      - run: uv run pip-audit --skip-editable
+      # GHSA-rr9w-vmjp-9cg9: ثغرة بـPIL.ImageMath، ما نستعملها وruff يمنعها، وماكو إصدار مصلّح بعد.
+      # ينشال الاستثناء أول ما يطلع إصدار جديد من Pillow
+      - run: uv run pip-audit --skip-editable --ignore-vuln GHSA-rr9w-vmjp-9cg9

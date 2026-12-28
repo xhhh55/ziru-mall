@@ -33,12 +33,16 @@ line-length = 150
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "ASYNC", "PTH", "TRY", "PL"]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "ASYNC", "PTH", "TRY", "PL", "TID251"]
 ignore = ["E501", "RUF001", "RUF002", "RUF003", "TRY003", "TRY300", "PLR0913", "PLR2004", "PLC0415"]
 
 [tool.ruff.per-file-target-version]
 # حاسبات المحلات بيها Python أقدم
 "**/ziru_print.py" = "py310"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+# بيها ثغرة بلا إصدار مصلّح، ومستثناة بفحص الثغرات على أساس إنها ما تنستعمل
+"PIL.ImageMath".msg = "GHSA-rr9w-vmjp-9cg9"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S", "PLR", "PLW", "PLC", "RUF012", "ASYNC", "N"]
