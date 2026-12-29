@@ -10,7 +10,7 @@ import type { Offer } from '@/lib/types';
 import { Card } from './bits';
 import { Icon } from './Icon';
 
-function Shelf({ id, title, l, children }: { id: string; title: string; l: Offer[]; children?: ReactNode }) {
+export function Shelf({ id, title, l, children }: { id: string; title: ReactNode; l: Offer[]; children?: ReactNode }) {
   const row = useRef<HTMLDivElement>(null);
   const move = (d: number): void => row.current?.scrollBy({ left: d * row.current.clientWidth * 0.8, behavior: still() ? 'instant' : 'smooth' });
   return (

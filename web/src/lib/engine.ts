@@ -7,6 +7,7 @@ import { arr, num, obj, store, str, uid } from './base';
 import { build, cleanShop, guessSpace, isDept, isSpace, SPACES, type Catalog } from './catalog';
 import { cleanConfig, hrefOf, isSector, type Config, type SectorKey } from './config';
 import type { Live } from './live';
+import { cleanQuote, draft, split, type Draft, type Pick_, type Quote } from './quotes';
 import type { Account, Ad, Address, Customer, Home, Notice, Offer, Order, OrderLine, Shop, Space, SpaceKey, Status, Ticket, Topic } from './types';
 
 interface State {
@@ -24,12 +25,13 @@ interface State {
   my: string[];
   notes: Notice[];
   tickets: Ticket[];
+  quotes: Quote[];
 }
 
 const H0 = (): Home => ({ name: 'سلتي', wall: 'brick', spaces: [] });
 const cat0 = build([], false);
 const cfg0 = cleanConfig({});
-const blank = (): State => ({ mode: 'wait', cat: cat0, cfg: cfg0, ads: HOUSE_ADS, home: H0(), fav: new Set(), acct: null, guest: false, orders: {}, my: [], notes: [], tickets: [] });
+const blank = (): State => ({ mode: 'wait', cat: cat0, cfg: cfg0, ads: HOUSE_ADS, home: H0(), fav: new Set(), acct: null, guest: false, orders: {}, my: [], notes: [], tickets: [], quotes: [] });
 const S = blank();
 /** نفس اللي انكتب بالصفحة وقت البناء. أي جزء يصحى متأخر يبدي منه، وبعدها ياخذ بيانات الزبون */
 const S0: Readonly<State> = blank();
@@ -475,7 +477,7 @@ export async function signOut(): Promise<void> {
     await pushCart();
     await live?.out(true);
   }
-  for (const k of ['tsh_acct', 'tsh_cust', 'tsh_addrs', 'zm_in', 'zm_seen', ...(a?.ok ? ['tsh_home', 'tsh_fav', 'tsh_favp', 'tsh_favu', 'tsh_myorders', 'tsh_info'] : [])]) store.del(k);
+  for (const k of ['tsh_acct', 'tsh_cust', 'tsh_addrs', 'zm_in', 'zm_seen', 'zm_quote', ...(a?.ok ? ['tsh_home', 'tsh_fav', 'tsh_favp', 'tsh_favu', 'tsh_myorders', 'tsh_info', 'zm_q'] : [])]) store.del(k);
 }
 export async function deleteAccount(): Promise<void> {
   await live?.drop();
@@ -605,6 +607,59 @@ export async function sayTicket(id: number, text: string): Promise<void> {
   await loadTickets();
 }
 export const reviews = async (product: string): Promise<Awaited<ReturnType<Live['reviews']>>> => (await ready).reviews(product);
+/* ---------- تسعيرة المشروع ---------- */
+/** جهاز ما طلب تسعيرة قبل ما يسأل الخادم عنها */
+const asked = (): boolean => !!store.get('zm_q') || !!live?.me;
+export async function loadQuotes(): Promise<void> {
+  const l = await ready;
+  if (!l.known) return;
+  S.quotes = (await l.quotes()).map(cleanQuote).filter((q): q is Quote => !!q);
+  emit();
+}
+const hold = (q: Quote | null): void => {
+  if (q) S.quotes = [q, ...S.quotes.filter((x) => x.id !== q.id)];
+  emit();
+};
+/** أي زر بالموقع يفتح تسعيرة: يحط اللي يعرفه بالمسودة */
+export const ask = (d: Partial<Draft>): void => void store.set('zm_quote', draft(d));
+/** يرجّع رقمها. نفس المسودة ترسل نفس الرقم، فإذا انقطع النت ما تتكرر */
+export async function askQuote(d: Draft, c: { name: string; phone: string }, pics: string[]): Promise<string> {
+  const id = d.id || `Q${newCode().slice(1)}`;
+  store.set('zm_quote', { ...d, id });
+  const q = cleanQuote(await (await ready).askQuote({ ...d, id, ...c }, pics));
+  if (!q) throw new Error('bad');
+  store.set('zm_q', 1);
+  store.del('zm_quote');
+  store.set('tsh_cust', { ...obj(store.get('tsh_cust')), ...c });
+  hold(q);
+  return q.id;
+}
+export const quotePhotos = async (id: string): Promise<string[]> => (await (await ready).quotePhotos(id)).map((b) => `data:image/${b.startsWith('UklG') ? 'webp' : 'jpeg'};base64,${b}`);
+export async function closeQuote(id: string): Promise<void> {
+  await (await ready).closeQuote(id);
+  await loadQuotes();
+}
+/** كل محل اختاره الزبون يصير إله طلب، بسعر عرضه */
+export async function takeOffers(q: Quote, p: Pick_, c: Pick<Customer, 'addr' | 'floor' | 'day' | 'slot'>): Promise<string[]> {
+  const picks = split(q, p).parts.map((x) => ({ o: x.o.id, t: x.o.total, l: x.l.map((i) => i + 1) }));
+  const made = (await (await ready).takeOffers(q.id, picks, { ...c, note: '' })).map(cleanOrder).filter((o): o is Order => !!o);
+  const info = obj(store.get('tsh_info'));
+  for (const o of made) {
+    S.orders[o.id] = o;
+    info[o.id] = { cust: o.cust };
+  }
+  const ids = made.map((o) => o.id);
+  S.my = [...ids, ...S.my.filter((i) => !ids.includes(i))];
+  store.set('tsh_myorders', S.my);
+  store.set('tsh_info', info);
+  void loadQuotes().catch((e: unknown) => console.warn(e));
+  emit();
+  return ids;
+}
+/** التنبيه على الجهاز: الاشتراك يروح للقاعدة ويا رمز هذا الجهاز */
+export const pushKey = async (): Promise<string> => (await ready).pushKey();
+export const pushMe = async (s: unknown): Promise<void> => void (await (await ready).pushMe(s));
+export const pushStop = async (e: string): Promise<void> => void (await (await ready).pushStop(e));
 async function pullOrders(): Promise<void> {
   if (!live?.known) return;
   const l = (await live.mine()).map(cleanOrder).filter((o): o is Order => !!o);
@@ -764,9 +819,11 @@ async function connect(): Promise<void> {
       emit();
     }
   }, 60_000);
+  const wait = (): boolean => S.quotes.some((q) => q.status === 'open');
   const open = (): boolean => S.my.some((i) => S.orders[i] && !S.orders[i].local && !['done', 'cancel'].includes(S.orders[i].status));
   let first = true;
   poll(async () => {
+    if (asked() && (first || wait())) await loadQuotes();
     if (!first && !open()) return;
     first = false;
     await pullOrders();

@@ -30,12 +30,13 @@ export const isSector = (v: unknown): v is SectorKey => v === 'home' || v === 't
 const ALL: DeptKey[] = ['tiles', 'marble', 'paint', 'wood', 'plumb', 'bath', 'light', 'elec', 'cool', 'alum', 'gyps', 'insul', 'plaster', 'tools', 'power', 'clad'];
 export const autoSectors = (d: DeptKey): SectorKey[] => (ALL.includes(d) ? ['home', 'trade', 'serve'] : SECTORS.filter((s) => s.d.includes(d)).map((s) => s.k));
 
-export type SectionKey = 'ads' | 'stores' | 'sectors' | 'show' | 'deals' | 'seen' | 'depts' | 'rooms' | 'film' | 'wall' | 'calc';
+export type SectionKey = 'ads' | 'stores' | 'sectors' | 'quote' | 'show' | 'deals' | 'seen' | 'depts' | 'rooms' | 'film' | 'wall' | 'calc';
 /** ترتيب الرئيسية الأصلي. free = عنوانه ينكتب من اللوحة */
 export const SECTIONS: { k: SectionKey; n: string; free?: string }[] = [
   { k: 'ads', n: 'شاشة الإعلانات' },
   { k: 'stores', n: 'واجهات المحلات', free: 'المحلات' },
   { k: 'sectors', n: 'سكني، تجاري، خدمي', free: 'شنو تجهّز؟' },
+  { k: 'quote', n: 'تسعيرة المشروع', free: 'اكتب مشروعك، والمحلات تسعّره' },
   { k: 'show', n: 'القطعة اللي تدور' },
   { k: 'deals', n: 'العروض', free: 'العروض' },
   { k: 'seen', n: 'شفتها قبل' },
@@ -90,6 +91,7 @@ export function hrefOf(go: unknown): string | null {
     atelier: '/atelier/',
     calculator: '/calculator/',
     support: '/support/',
+    quote: '/quote/?new=1',
   };
   return page[String(go)] ?? null;
 }

@@ -8,13 +8,16 @@ import { DEPTS, GROUPS } from '@/lib/catalog';
 import { hrefOf, SECTORS } from '@/lib/config';
 import { lines, start, useMall, useToast } from '@/lib/engine';
 import { own } from '@/lib/pics';
+import { watchInstall } from '@/lib/push';
 import { Icon, type IconName } from './Icon';
 import { Mark, Word } from './Logo';
+import { Install } from './Ping';
 import { Finder, Seek } from './Search';
 
 const NAV: [string, string][] = [
   ['/market/', 'السوق'],
   ['/sector/', 'جهّز مشروعك'],
+  ['/quote/', 'اطلب تسعيرة'],
   ['/stores/', 'المحلات'],
   ['/market/?off=1', 'العروض'],
   ['/atelier/', 'الأتيليه'],
@@ -225,6 +228,7 @@ function Footer() {
             {cfg.sectors[s.k].n}
           </Link>
         ))}
+        <Link href="/quote/">اطلب تسعيرة</Link>
       </nav>
       <nav aria-label="أدوات">
         <h2>أدوات</h2>
@@ -237,9 +241,10 @@ function Footer() {
         <Link href="/orders/">طلباتي</Link>
         <Link href="/account/?t=saved">المفضلة</Link>
         <Link href="/support/">الدعم</Link>
+        <Install className="flk" />
       </nav>
       <div className="say4">
-        <p>{cfg.contact.addr || 'بغداد، العراق'}. كل الأسعار بالدينار، والدفع نقداً لكل محل من يوصلك طلبه.</p>
+        <p>{cfg.contact.addr || 'بغداد، العراق'}. كل الأسعار بالدينار العراقي.</p>
         {cfg.contact.hours ? <p>الدوام: {cfg.contact.hours}</p> : null}
         {links.length ? (
           <p className="soc">
@@ -271,6 +276,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   useEffect(start, []);
   useEffect(keep, []);
+  useEffect(watchInstall, []);
   const { home } = useMall();
   const buy = BUY.includes(path) || (path === '/cart/' && lines(home).length > 0);
   if (path === '/') return <>{children}</>;

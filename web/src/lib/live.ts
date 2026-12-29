@@ -95,6 +95,14 @@ export class Live {
   tickets = async (): Promise<unknown[]> => arr(await this.rpc('my_tickets', { secret: this.secret }));
   openTicket = async (t: unknown): Promise<unknown> => this.rpc('open_ticket', { t, secret: this.key() });
   sayTicket = async (tid: number, txt: string): Promise<unknown> => this.rpc('say_ticket', { tid, txt, secret: this.key() });
+  quotes = async (): Promise<unknown[]> => arr(await this.rpc('my_quotes', { secret: this.secret }));
+  askQuote = async (q: unknown, pics: string[]): Promise<unknown> => this.rpc('ask_quote', { q, pics, secret: this.key() });
+  quotePhotos = async (qid: string): Promise<string[]> => arr(await this.rpc('quote_photos', { qid, secret: this.secret })).filter((x): x is string => typeof x === 'string');
+  takeOffers = async (qid: string, picks: unknown, c: unknown): Promise<unknown[]> => arr(await this.rpc('take_offers', { qid, picks, c, secret: this.secret }));
+  closeQuote = async (qid: string): Promise<unknown> => this.rpc('close_quote', { qid, secret: this.secret });
+  pushKey = async (): Promise<string> => str((await invoke(this.c, 'push', { do: 'key' })).key, 200);
+  pushMe = async (s: unknown): Promise<unknown> => this.rpc('push_me', { s, secret: this.secret });
+  pushStop = async (e: string): Promise<unknown> => this.rpc('push_stop', { e, secret: this.secret });
   reviews = async (product: string): Promise<{ id: number; name: string; stars: number; body: string; reply: string }[]> =>
     arr(must(await this.c.from('reviews').select('id,name,stars,body,reply').eq('product_id', product).eq('hidden', false).order('created_at', { ascending: false }).limit(20)))
       .map(obj)

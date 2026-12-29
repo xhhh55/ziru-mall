@@ -6,6 +6,7 @@ import { useMall } from '@/lib/engine';
 import { Ads } from './Ads';
 import { Depts, Wall } from './Depts';
 import { Film } from './Film';
+import { QuickAsk } from './QuickAsk';
 import { Rooms } from './Room';
 import { Sectors } from './Sector';
 import { Services } from './Services';
@@ -17,11 +18,13 @@ const PART: Record<SectionKey, (t: string) => ReactNode> = {
   ads: () => <Ads />,
   stores: (t) => <Street t={t} />,
   sectors: (t) => <Sectors t={t} />,
+  quote: (t) => <QuickAsk t={t} />,
   show: () => <Show />,
   deals: (t) => <Deals t={t} />,
   seen: () => <Seen />,
   depts: () => <Depts />,
-  rooms: (t) => <Rooms head title={t} />,
+  /* الست غرف كلها مستعملة: الإعلان الأول الصالة، فهنا نبدي بغرفة النوم */
+  rooms: (t) => <Rooms head first="bed" title={t} />,
   film: () => <Film />,
   wall: (t) => <Wall t={t} />,
   calc: (t) => <Services t={t} />,

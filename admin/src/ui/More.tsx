@@ -464,6 +464,7 @@ export function Log() {
 const to = (n: Note, role: Role): string => {
   if (role === 'driver') return '/';
   if (['order', 'status', 'cancel', 'drive'].includes(n.kind)) return `/orders/?id=${n.ref}`;
+  if (n.kind === 'quote') return `/quotes/?id=${n.ref}`;
   if (n.kind === 'ticket') return `/support/?id=${n.ref}`;
   if (n.kind === 'join') return '/shops/';
   if (n.kind === 'stock') return `/products/?id=${n.ref}`;

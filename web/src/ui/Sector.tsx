@@ -14,6 +14,7 @@ import type { Offer, SpaceKey } from '@/lib/types';
 import { Grid, Price, Shot, Stepper } from './bits';
 import { Icon } from './Icon';
 import { RoomPic, Rooms } from './Room';
+import { ask } from '@/lib/engine';
 import { Front } from './Stores';
 
 const Pic3 = ({ k, eager }: { k: SectorKey; eager?: boolean }) => {
@@ -63,9 +64,14 @@ export function Sectors({ t }: { t?: string }) {
             </Link>
           ))}
         </nav>
-        <Link className="btn k" href={`/sector/?k=${on}`}>
-          جهّز مشروعك
-        </Link>
+        <div className="prow">
+          <Link className="btn k" href={`/sector/?k=${on}`}>
+            جهّز مشروعك
+          </Link>
+          <Link className="btn" href="/quote/?new=1" onClick={() => ask({ sector: on })}>
+            اطلب تسعيرة
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -171,6 +177,13 @@ function KitList({ k }: { k: SpaceKey }) {
           <Icon n="cart" />
           أضف القائمة للسلة
         </button>
+        <Link
+          className="btn wide"
+          href="/quote/?new=1"
+          onClick={() => ask({ sector: SECTORS.find((x) => x.l.includes(k))!.k, space: k, size: m, lines: live.map((r) => ({ n: r.x.n, q: q(r), u: r.x.u, d: r.x.d, i: r.x.id })) })}
+        >
+          خلي المحلات تسعّرها
+        </Link>
         <p className="note">حساب تقريبي بهدر 10% وارتفاع 3 متر، من أرخص محل عنده المادة. غيّر أي كمية، أو شيل اللي ما تحتاجه.</p>
       </aside>
     </div>

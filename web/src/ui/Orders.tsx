@@ -8,6 +8,7 @@ import type { Order } from '@/lib/types';
 import { Empty, Price, Sheet } from './bits';
 import { slotText } from './Checkout';
 import { Icon } from './Icon';
+import { Ping } from './Ping';
 
 const RT = ['سيئة', 'مو قدها', 'مقبولة', 'زينة', 'ممتازة'];
 const RE: Record<string, string> = { twice: 'هاي المادة مقيّمة قبل', gone: 'المحل شال هاي المادة', denied: 'ما نلكى هذا الطلب بجهازك' };
@@ -95,7 +96,7 @@ function OrderCard({ o }: { o: Order }) {
             <span>{i.n}</span>
             <span>{qty(i.q, i.u)}</span>
             <b>{fmt(i.p * i.q)}</b>
-            {o.status === 'done' && !o.local ? (
+            {o.status === 'done' && !o.local && !i.i.startsWith('q-') ? (
               o.rv[i.i] ? (
                 <small>قيّمتها {fmt(o.rv[i.i]!)} من 5</small>
               ) : (
@@ -170,6 +171,7 @@ export function Orders() {
         </p>
       ) : null}
       {bad.length ? <p className="warn">ما انرسل لـ{bad.join('، ')}. موادهم بقت بالسلة.</p> : null}
+      {sent && list.some((o) => o.status !== 'done' && o.status !== 'cancel') ? <Ping t="نخبرك من يقبل المحل، ومن يطلع السائق." /> : null}
       {list.map((o) => (
         <OrderCard key={o.id} o={o} />
       ))}

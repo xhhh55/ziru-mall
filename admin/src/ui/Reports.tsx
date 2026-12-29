@@ -23,6 +23,7 @@ export interface Stats {
   cancelWas: number;
   back: number;
   hours: number | null;
+  quotes: { n: number; of: number; won: number };
   status: Record<string, number>;
   sectors: Row[];
   shops: (Row & { id: string })[];
@@ -59,7 +60,7 @@ export function Reports() {
     void run(async () => {
       const part = (t: string, h: string[], l: (string | number)[][]): (string | number)[][] => [[t], h, ...l, []];
       csv(`report-${a}-${b}.csv`, [
-        ...part('الخلاصة', ['البند', 'الرقم'], [['من', a], ['إلى', b], ['الطلبات', d.now.n], ['المبيعات', d.now.v], ['منها توصيل', d.now.fee], ['واصلة', d.now.done], ['ملغية', d.cancel], ['زبائن', d.now.people]]),
+        ...part('الخلاصة', ['البند', 'الرقم'], [['من', a], ['إلى', b], ['الطلبات', d.now.n], ['المبيعات', d.now.v], ['منها توصيل', d.now.fee], ['واصلة', d.now.done], ['ملغية', d.cancel], ['زبائن', d.now.people], ['تسعيرات', d.quotes.n], ['تسعيرات صارت طلب', d.quotes.won]]),
         ...part('كل يوم', ['اليوم', 'الطلبات', 'المبيعات'], d.days.map((x) => [x.d, x.n, x.v])),
         ...part('المحلات', ['المحل', 'الطلبات', 'المبيعات'], d.shops.map((x) => [x.k, x.n, x.v])),
         ...part('المواد', ['المادة', 'الكمية', 'الوحدة', 'المبيعات'], d.items.map((x) => [x.k, x.q, x.u, x.v])),
@@ -159,6 +160,13 @@ export function Reports() {
               <div>
                 <dt>من الطلب لحد ما يوصل</dt>
                 <dd>{d.hours == null ? <small>بعد ما وصل طلب بهالفترة</small> : d.hours < 48 ? `${fmt(d.hours)} ساعة` : `${fmt(Math.round((d.hours / 24) * 10) / 10)} يوم`}</dd>
+              </div>
+              <div>
+                <dt>التسعيرات</dt>
+                <dd>
+                  {fmt(d.quotes.n)}
+                  <small>{d.quotes.n ? `${fmt(d.quotes.of)} وصلها سعر، و${fmt(d.quotes.won)} صارت طلب` : 'ماكو تسعيرة بهالفترة'}</small>
+                </dd>
               </div>
             </dl>
             <Days l={d.days} title="كل يوم" />

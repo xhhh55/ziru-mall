@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { cnt, fmt, nItems, nShops } from '@/lib/base';
-import { applySaving, byShop, saver, setQty, toast, useMall } from '@/lib/engine';
+import { applySaving, ask, byShop, saver, setQty, toast, useMall } from '@/lib/engine';
 import { face } from '@/lib/pics';
 import { Empty, Price, Shot, Stepper } from './bits';
 import { Icon } from './Icon';
@@ -139,6 +139,9 @@ export function Cart() {
               كمّل الطلب
             </Link>
           </div>
+          <Link className="lnk" href="/quote/?new=1" onClick={() => ask({ lines: g.flatMap((b) => b.l).map(({ x, q }) => ({ n: x.n, q, u: x.u, d: x.d, i: x.id })) })}>
+            خلي محلات ثانية تسعّرها
+          </Link>
           <p className="paid">
             <Icon n="cash" />
             الدفع نقداً عند الاستلام، وماكو أي مبلغ تدفعه هسه.

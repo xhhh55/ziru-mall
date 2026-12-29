@@ -134,7 +134,7 @@ export function Card({ x, eager }: { x: Offer; eager?: boolean }) {
         </h3>
         <Price n={x.p} u={x.u} was={x.w} />
         {x.rn ? <Stars r={x.r ?? 0} n={x.rn} small /> : null}
-        <small>{x.st === 0 ? 'خلصت من المحل' : `${x.shop.name}، ${x.shop.area}`}</small>
+        <small data-shop={x.st !== 0 || undefined}>{x.st === 0 ? 'خلصت من المحل' : `${x.shop.name}، ${x.shop.area}`}</small>
       </div>
       <Badge x={x} />
       <Plus x={x} />

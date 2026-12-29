@@ -47,7 +47,7 @@ button:disabled{cursor:default}
 
 /* الأزرار: دائرية كلها. الأصفر للخطوة اللي بعدها بس */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-block-size:50px;padding:6px 26px 8px;border-radius:var(--r);font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;box-shadow:inset 0 0 0 1.5px var(--k);transition:background .2s,color .2s,box-shadow .2s,transform .2s}
-.btn.y{background:var(--y);box-shadow:none}
+.btn.y{background:var(--y);color:var(--k);box-shadow:none}
 .btn.big{min-block-size:60px;padding-inline:34px;font-size:19px}
 .btn.sm{min-block-size:44px;padding:2px 18px 4px}
 .btn.wide{inline-size:100%}
@@ -185,8 +185,8 @@ html[data-menu]{overflow:hidden}
 /* التذييل */
 .foot{display:grid;grid-template-columns:repeat(4,auto) 1fr;gap:var(--s4) clamp(36px,6vw,110px);margin-block-start:var(--s6);padding:var(--s5) var(--pad) var(--s3);background:var(--k);color:var(--w);overflow:hidden}
 .foot h2{font-size:var(--sm);font-weight:500;margin-block-end:8px;color:#b9bec8}
-.foot nav a{display:flex;align-items:center;min-block-size:44px;text-decoration:none;font-size:20px;font-weight:500}
-.foot nav a:hover{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:1.5px}
+.foot nav :is(a,button){display:flex;align-items:center;min-block-size:44px;text-decoration:none;font-size:20px;font-weight:500}
+.foot nav :is(a,button):hover{text-decoration:underline;text-underline-offset:7px;text-decoration-thickness:1.5px}
 .say4{justify-self:end;display:grid;gap:10px;align-content:start;max-inline-size:34ch;color:#d5d8de}
 .soc{display:flex;flex-wrap:wrap;gap:0 18px}
 .soc a{display:inline-flex;align-items:center;min-block-size:44px;text-underline-offset:6px}
@@ -1360,4 +1360,182 @@ body:has(.menu) .strip{display:none}
   .secp .chips{grid-row:auto}
   .secp .btn{inline-size:100%}
   .thread form{grid-template-columns:minmax(0,1fr)}
+}
+
+/* تسعيرة المشروع: كتابة على جهة، والورقة اللي توصل للمحل على الجهة الثانية */
+.quo .chead .btn{justify-self:start}
+.quo .chead .lnk{justify-self:start}
+.quo>.back{background:var(--s);margin-block:-16px 14px}
+.quo .box{margin-block-end:var(--s5)}
+.quo .fields label{align-content:start}
+.quo .days.sub button{min-block-size:44px;padding-inline:16px;background:none;box-shadow:inset 0 0 0 1.5px var(--l)}
+.quo .days.sub [aria-pressed=true]{background:var(--k);box-shadow:none}
+.quo .chips .ic{inline-size:20px;block-size:20px}
+.quo form>.btn,.quo .box>.btn{justify-self:start}
+.qrows{border-block-end:1px solid var(--l)}
+.qrows>li{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) 84px 108px 46px;align-items:center;gap:0 10px;border-block-start:1px solid var(--l)}
+.qrows>li>input,.qrows>li>select{min-block-size:64px;padding:4px 6px 6px;border:0;border-radius:0;background-color:transparent;font-size:var(--tx)}
+.qrows>li>select{padding-inline-end:26px;background-position:left 6px center}
+.qrows>li>input:first-of-type{font-weight:550}
+.qrows>li>.qq{text-align:center;font-weight:650}
+.qrows>li>:is(input,select):focus-visible{box-shadow:inset 0 -2.5px 0 var(--k)}
+.qim{display:grid;place-items:center;inline-size:48px;block-size:48px;background:var(--s);color:var(--m);font-weight:600}
+.qim img{inline-size:100%;block-size:100%;object-fit:cover}
+.qrows [data-empty] .qim{background:none}
+.hits{position:absolute;z-index:6;inset:calc(100% - 2px) 66px auto 0;overflow:hidden;border-radius:var(--f);background:var(--w);outline:1.5px solid var(--k)}
+.hits button{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:14px;inline-size:100%;padding:8px 12px;text-align:start;font-weight:550;line-height:1.3}
+.hits li+li button{border-block-start:1px solid var(--l)}
+.hits img{inline-size:52px;block-size:52px;object-fit:cover;background:var(--s)}
+.hits small{display:block}
+.hits button:is(:hover,:focus-visible){background:var(--s);outline:0}
+.shots{display:flex;flex-wrap:wrap;gap:8px}
+.shots img{inline-size:auto;block-size:clamp(150px,17vw,240px);object-fit:cover;background:var(--s)}
+.shots.add>span{position:relative}
+.shots.add .x{position:absolute;inset:6px 6px auto auto;background:var(--w)}
+.shots.add label{display:grid;place-content:center;justify-items:center;gap:10px;inline-size:clamp(150px,17vw,240px);block-size:clamp(150px,17vw,240px);background:var(--s);cursor:pointer;font-size:var(--sm);transition:background .2s}
+.shots.add label:hover{background:var(--l)}
+.shots.add label .ic{inline-size:30px;block-size:30px}
+.shots.add label:has(:focus-visible){outline:2.5px solid var(--k);outline-offset:3px}
+.shots.add input{position:absolute;inline-size:1px;block-size:1px;min-block-size:0;opacity:0;pointer-events:none}
+.paper{position:sticky;inset-block-start:calc(var(--top) + 20px);display:grid;gap:14px;padding:26px 28px 22px;background:var(--k);color:var(--w);max-block-size:calc(100svh - var(--top) - 40px);overflow:auto}
+.paper small{color:#b9bec8}
+.paper h2{font-size:30px}
+.paper>p{color:#d5d8de}
+.paper ol{display:grid}
+.paper ol li{display:flex;align-items:baseline;justify-content:space-between;gap:16px;min-block-size:44px;padding-block:9px;border-block-start:1px solid #ffffff2e;line-height:1.4}
+.paper ol b{flex:none}
+.paper .shots img{inline-size:64px;block-size:64px}
+.paper blockquote{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.paper .lock{display:grid;grid-template-columns:22px 1fr;gap:12px;padding-block-start:14px;border-block-start:1px solid #ffffff2e;font-size:var(--sm);line-height:1.5}
+.ping{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px 12px 14px;margin-block-end:var(--s4);background:var(--s)}
+.ping>.ic{margin-inline-start:6px}
+.ping p{flex:1 1 220px}
+.hows{display:grid;gap:0;counter-reset:h}
+.hows li{counter-increment:h;display:grid;grid-template-columns:34px 1fr;padding-block:12px;border-block-start:1px solid var(--l)}
+.hows li::before{content:counter(h);font-weight:650}
+/* العروض جنب بعض: كل صف مادة، وكل عمود محل */
+.offs{margin-block-end:var(--s4)}
+.offs>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;margin-block-end:var(--s3)}
+.cmp{display:grid;grid-template-columns:minmax(200px,1.1fr) repeat(var(--n),minmax(190px,1fr));overflow-x:auto;overscroll-behavior-x:contain}
+.cmp>div{display:grid;grid-column:1/-1;grid-template-columns:subgrid;border-block-start:1px solid var(--l)}
+.cmp>div>:first-child{position:sticky;inset-inline-start:0;z-index:2;background:var(--w);padding:16px 0 16px 16px}
+.cmp>.cmph{border:0}
+.cmph>div{display:grid;align-content:end;gap:4px;padding:0 16px 16px}
+.cmph h3{font-size:22px}
+.cmph p,.cmph blockquote{font-size:var(--sm);line-height:1.45}
+.cmph blockquote{margin:0;color:var(--m);overflow-wrap:anywhere}
+.cmph .whole{font-weight:600}
+.cmpr>div{display:grid;align-content:center;justify-items:start;line-height:1.35}
+.cmpr i,.cmpf i{display:none}
+.cmpr>:is(label,span){position:relative;display:grid;align-content:center;gap:1px;padding:14px 16px;font-size:inherit;font-weight:450;transition:background .2s}
+.cmp[data-live] .cmpr>label{cursor:pointer}
+.cmpr>label b{font-size:22px;line-height:1.25}
+.cmpr>label input{position:absolute;inset:0;inline-size:100%;block-size:100%;min-block-size:0;opacity:0;cursor:pointer}
+.cmpr u{margin-inline-start:8px;color:var(--ok);font-weight:650;text-decoration:none}
+.cmpr>label[data-on]{background:var(--y)}
+.cmpr>label[data-on] :is(small,u){color:var(--k)}
+.cmpr>label:has(:focus-visible){outline:2.5px solid var(--k);outline-offset:-4px}
+.cmpr .nil{color:var(--m)}
+@media (hover:hover){.cmp[data-live] .cmpr>label:not([data-on]):hover{background:var(--s)}}
+.cmpf>p{display:grid;padding:16px}
+.cmpf b{font-size:20px}
+.wants li{display:flex;justify-content:space-between;gap:20px;padding-block:16px;border-block-start:1px solid var(--l);font-size:var(--md)}
+.wants b{flex:none}
+.qnote{margin:var(--s3) 0;max-inline-size:60ch;white-space:pre-line;overflow-wrap:anywhere;font-size:var(--md)}
+.cbar{position:sticky;inset-block-end:0;z-index:30;display:flex;align-items:center;justify-content:flex-end;gap:28px;margin:var(--s4) calc(var(--pad)*-1) 0;padding:14px var(--pad) calc(14px + env(safe-area-inset-bottom));background:var(--w);border-block-start:1px solid var(--k)}
+.cbar p{display:grid;justify-items:end}
+.cbar .price b{font-size:32px;line-height:1.15}
+.take{display:grid;gap:16px}
+.parts li{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-block:10px;border-block-start:1px solid var(--l)}
+.parts small{display:block}
+.qlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:var(--gap)}
+.qlist a{display:grid;gap:6px;align-content:start;block-size:100%;padding:26px;background:var(--s);text-decoration:none;transition:background .2s}
+.qlist a:hover{background:var(--l)}
+.qlist b{margin-block-start:14px}
+.qlist h2{font-size:27px}
+.qlist p{color:var(--m)}
+.qlist [data-s=open] b{justify-self:start;padding:3px 16px 5px;border-radius:var(--r);background:var(--y)}
+/* بالرئيسية: ورقة تنكتب بمكانها */
+.rfq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);margin-block-start:var(--s6);background:var(--k);color:var(--w)}
+.rfq>div{display:grid;align-content:space-between;gap:var(--s4);padding:clamp(28px,4.4vw,76px) var(--pad)}
+.rfq h2{font-size:clamp(36px,4.6vw,76px);line-height:1.08}
+.rfq>div>p{max-inline-size:40ch;font-size:var(--md);line-height:1.6;color:#d5d8de}
+.rfq form{display:grid;align-content:center;gap:var(--s3);padding:clamp(28px,4.4vw,76px) var(--pad);background:#1b2434}
+.rfq li{display:grid;grid-template-columns:40px minmax(0,1fr);align-items:center;border-block-end:1.5px solid #ffffff40;transition:border-color .2s}
+.rfq li:focus-within{border-color:var(--y)}
+.rfq li::before{content:attr(data-n);color:#b9bec8;font-weight:600}
+.rfq input{min-block-size:clamp(66px,6vw,92px);padding:0 0 6px;border:0;border-radius:0;background:none;color:var(--w);font-size:clamp(22px,2.2vw,34px);font-weight:500}
+.rfq input::placeholder{color:#99a0ad}
+.rfq input:focus-visible{box-shadow:none}
+.rfq .btn{justify-self:start}
+.rfq :focus-visible{outline-color:var(--y)}
+@media (hover:hover){.rfq .btn:hover{background:var(--w);color:var(--k)}}
+.secp .prow{flex-wrap:nowrap}
+.basket~.lnk,.sum .lnk{display:flex;align-items:center;justify-content:center}
+@media (max-width:1180px){
+  .quo .two{grid-template-columns:minmax(0,1fr) 320px;gap:32px}
+}
+@media (max-width:900px){
+  .quo .two{grid-template-columns:minmax(0,1fr)}
+  .paper{position:static;order:0;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad);max-block-size:none}
+  .rfq{grid-template-columns:minmax(0,1fr)}
+  .rfq>div{padding-block-end:0;gap:16px}
+  .rfq form{background:none;padding-block-start:18px}
+  .cbar{inset-block-end:calc(65px + env(safe-area-inset-bottom));gap:16px;justify-content:space-between;padding-block:10px;margin-block-start:var(--s3)}
+  .cbar p{justify-items:start}
+  .cbar .price b{font-size:23px}
+  .cbar small{line-height:1.3}
+  .cbar .btn{flex:none;min-block-size:54px;padding-inline:24px}
+}
+@media (max-width:720px){
+  .qrows>li{grid-template-columns:48px 72px minmax(0,1fr) 46px;gap:0 8px;padding-block:4px}
+  .qrows>li>input:first-of-type{grid-column:2/-1}
+  .qrows>li>.qq{grid-column:2;min-block-size:48px;background:var(--s);border-radius:24px}
+  .qrows>li>select{min-block-size:48px}
+  .hits{inset:62px 0 auto 0}
+  .shots.add label,.shots.add img{block-size:38vw}
+  .shots.add label{inline-size:38vw}
+  /* الموبايل: كل مادة سطر، وتحته أسعارها وكل سعر باسم محله */
+  .cmp{display:block;overflow:visible}
+  .cmp>div{display:block;border:0}
+  .cmph>span,.cmpf>div{display:none}
+  .cmph{display:flex!important;gap:8px;overflow-x:auto;margin-inline:calc(var(--pad)*-1);padding:0 var(--pad) 8px;scrollbar-width:none}
+  .cmph>div{flex:0 0 min(270px,78vw);align-content:start;padding:16px!important;background:var(--s)!important;position:static!important}
+  .cmp .cmpr{margin-block-start:26px}
+  .cmpr>div:first-child{grid-template-columns:1fr auto;position:static;padding:0 0 8px;inline-size:100%}
+  .cmpr>div:first-child .lnk{grid-area:1/2/3/3}
+  .cmpr>:is(label,span){grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:11px 16px 12px;background:var(--s);margin-block-start:4px}
+  .cmpr i,.cmpf i{display:block;font-weight:600}
+  .cmpr>label small{grid-column:1}
+  .cmpr>label b{grid-area:1/2/3/3;align-self:center}
+  .cmp .cmpf{margin-block-start:30px;border-block-start:1px solid var(--k)}
+  .cmpf>p{grid-template-columns:minmax(0,1fr) auto;padding:10px 0;border-block-end:1px solid var(--l)}
+  .cmpf small{grid-column:1/-1}
+  .secp .prow{flex-wrap:wrap}
+}
+
+/* المحل من جوّا: الاسم يم الباب، والبضاعة رفوف. واسم المحل ما ينعاد على كل قطعة */
+.store .card small[data-shop]{display:none}
+.opn{display:flex;align-items:center;gap:10px;font-weight:600}
+.opn i{inline-size:11px;block-size:11px;border-radius:50%;background:var(--m)}
+.opn[data-on] i{background:#1f9d5f}
+.stt .prow{margin-block-start:6px}
+.stb{position:sticky;inset-block-start:var(--top);z-index:20;display:flex;align-items:center;gap:14px;padding:14px var(--pad);background:var(--w)}
+.stb label{position:relative;flex:0 0 clamp(230px,22vw,330px)}
+.stb label .ic{position:absolute;inset:15px 18px auto auto;pointer-events:none}
+.stb input{min-block-size:50px;padding-inline-start:52px;border-color:transparent;background:var(--s)}
+.stb .line{flex:1;min-inline-size:0;overflow-x:auto;scrollbar-width:none}
+.stb .line small{color:inherit;opacity:.7}
+.store .shelfs .hd{padding-block:var(--s5) var(--s3)}
+.store .shelfs:first-of-type .hd{padding-block-start:var(--s3)}
+.none.pad{padding-inline:var(--pad)}
+html[data-door]::view-transition-old(root){transform-origin:var(--dx,50%) var(--dy,70%);animation:door-in .62s cubic-bezier(.55,0,.75,.35) both}
+html[data-door]::view-transition-new(root){transform-origin:50% 40%;animation:door-out .55s .34s var(--ease) both}
+@keyframes door-in{to{scale:5.2;opacity:0;filter:brightness(1.25)}}
+@keyframes door-out{from{scale:1.09;opacity:0}}
+@media (max-width:900px){
+  .stb{flex-direction:column;align-items:stretch;gap:10px;padding-block:12px}
+  .stb label{flex:none}
+  .stb .line{flex:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}
+  .stt .prow .btn{flex:1 1 auto}
 }

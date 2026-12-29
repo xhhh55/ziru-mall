@@ -2,7 +2,7 @@
 // الصفحات من النت أول (والمحفوظ إذا تأخر)، ملفات البناء من الذاكرة لأن أسماءها تتغير ويا كل نسخة، والصور تنعرض فوراً وتتجدد بهدوء.
 // أسعار السوق والطلبات تجي من القاعدة، وهذا الملف ما يمسّها أبداً.
 /** يزيد رقم إذا تبدلت صور بنفس أساميها، حتى الذاكرة القديمة تنشال مرة وحدة */
-const V='zm4';
+const V='zm5';
 const PAGES = `${V}-p`;
 const FILES = `${V}-f`;
 const PICS = `${V}-i`;
@@ -73,4 +73,38 @@ self.addEventListener('fetch', (e) => {
   if (p.startsWith('_next/static/')) e.respondWith(file(e));
   else if (/^(img|font)\/.+\.(webp|png|jpg|svg|woff2)$/.test(p)) e.respondWith(pic(e));
   else if (e.request.mode === 'navigate' ? !p.includes('.') : p.endsWith('.txt')) e.respondWith(page(e));
+});
+
+/* إشعار الزبون: وصل عرض، تغير طلب، أو رد عليه الدعم */
+const go = (d) => (d.kind === 'quote' ? `quote/?id=${encodeURIComponent(d.ref || '')}` : d.kind === 'ticket' ? 'support/' : d.kind === 'status' || d.kind === 'cancel' ? 'orders/' : 'account/');
+self.addEventListener('push', (e) => {
+  let d = {};
+  try {
+    d = e.data.json();
+  } catch {
+    /* إشعار بلا بيانات */
+  }
+  e.waitUntil(
+    self.registration.showNotification(String(d.title || 'ZIRU MALL').slice(0, 120), {
+      body: String(d.body || '').slice(0, 200),
+      icon: 'icon.png',
+      badge: 'icon.png',
+      lang: 'ar',
+      dir: 'rtl',
+      tag: `${d.kind || 'x'}-${d.ref || ''}`,
+      data: go(d),
+    }),
+  );
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const to = new URL(e.notification.data || 'home/', self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (l) => {
+      const w = l.find((c) => c.url.startsWith(self.registration.scope) && !c.url.includes('/panel/'));
+      if (!w) return self.clients.openWindow(to);
+      await w.focus();
+      return w.navigate(to).catch(() => self.clients.openWindow(to));
+    }),
+  );
 });

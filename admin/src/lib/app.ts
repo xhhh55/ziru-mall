@@ -21,7 +21,7 @@ export interface Me {
   perms: Perm[];
   shop?: { id: string; name: string; live: boolean };
   /** عدّادات: شكو ينتظر */
-  n: Partial<Record<'new' | 'open' | 'late' | 'wait' | 'issue' | 'today' | 'sales' | 'low' | 'hidden' | 'products' | 'shops' | 'demo' | 'joins' | 'tickets' | 'todo' | 'out' | 'held', number>>;
+  n: Partial<Record<'new' | 'open' | 'late' | 'wait' | 'issue' | 'today' | 'sales' | 'low' | 'hidden' | 'products' | 'shops' | 'demo' | 'joins' | 'tickets' | 'todo' | 'out' | 'held' | 'quotes', number>>;
 }
 export interface Note {
   id: number;
@@ -32,7 +32,7 @@ export interface Note {
   read: boolean;
   created_at: string;
 }
-export type Beat = 'orders' | 'tickets' | 'products' | 'shops' | 'notes' | 'site';
+export type Beat = 'orders' | 'quotes' | 'tickets' | 'products' | 'shops' | 'notes' | 'site';
 interface State {
   /** wait: قبل ما نعرف. out: لازم يدخل. in: داخل. off: ماكو نت. none: حساب بلا صلاحية */
   st: 'wait' | 'out' | 'in' | 'off' | 'none';
@@ -42,7 +42,7 @@ interface State {
   v: Record<Beat, number>;
   toast: { id: number; t: string; bad?: boolean; undo?: () => void } | null;
 }
-const S0: State = { st: 'wait', me: null, notes: [], v: { orders: 0, tickets: 0, products: 0, shops: 0, notes: 0, site: 0 }, toast: null };
+const S0: State = { st: 'wait', me: null, notes: [], v: { orders: 0, quotes: 0, tickets: 0, products: 0, shops: 0, notes: 0, site: 0 }, toast: null };
 let S = S0;
 const subs = new Set<() => void>();
 const set = (p: Partial<State>): void => {
@@ -164,15 +164,19 @@ function listen(): void {
   for (const [table, k] of T) ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => beat(k));
   ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, ({ new: n }) => {
     const x = n as Note;
-    beat('notes');
+    /* جداول التسعيرات مقفولة عن البث، فالإشعار هو اللي يخبر */
+    beat('notes', ...(x.kind === 'quote' ? (['quotes'] as const) : []));
     toast(x.title);
-    if (['order', 'drive', 'ticket', 'cancel'].includes(x.kind)) ding();
+    if (['order', 'drive', 'ticket', 'cancel', 'quote'].includes(x.kind)) ding();
   });
-  ch.subscribe();
-  /* إذا انقطع البث: كل دقيقة، وأول ما يرجع للصفحة */
   const all = (): void => {
-    if (!document.hidden && S.st === 'in') beat('orders', 'tickets', 'notes');
+    if (!document.hidden && S.st === 'in') beat('orders', 'quotes', 'tickets', 'notes');
   };
+  /* أول ما يتصل البث، أو يرجع بعد انقطاع: اللي صار قبله ما يوصل، فنسأل عنه */
+  ch.subscribe((st) => {
+    if (st === 'SUBSCRIBED') all();
+  });
+  /* إذا انقطع البث: كل دقيقة، وأول ما يرجع للصفحة */
   setInterval(all, 60_000);
   addEventListener('visibilitychange', all);
   addEventListener('online', all);

@@ -25,6 +25,7 @@ const BOSS: [string, Page[]][] = [
     'الشغل',
     [
       { h: '/orders/', t: 'الطلبات', i: 'cart', p: 'orders', n: (m) => m.n.new },
+      { h: '/quotes/', t: 'التسعيرات', i: 'calc', p: 'orders', n: (m) => m.n.quotes },
       { h: '/delivery/', t: 'التوصيل', i: 'truck', p: 'orders', n: (m) => m.n.wait },
       { h: '/support/', t: 'الدعم', i: 'chat', p: 'support', n: (m) => m.n.tickets },
       { h: '/people/', t: 'الزبائن', i: 'me', p: 'orders' },
@@ -61,6 +62,7 @@ const SHOP: [string, Page[]][] = [
     'محلي',
     [
       { h: '/orders/', t: 'الطلبات', i: 'cart', n: (m) => m.n.new },
+      { h: '/quotes/', t: 'التسعيرات', i: 'calc', n: (m) => m.n.quotes },
       { h: '/products/', t: 'المنتجات', i: 'tag' },
       { h: '/shop/', t: 'معلومات المحل', i: 'store' },
       { h: '/reviews/', t: 'التقييمات', i: 'star' },

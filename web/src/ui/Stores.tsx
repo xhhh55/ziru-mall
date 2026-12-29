@@ -1,8 +1,10 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
-import { still } from '@/lib/base';
-import { shopKind } from '@/lib/catalog';
+import { asset, still } from '@/lib/base';
+import { look, shopKind } from '@/lib/catalog';
+import { enter } from '@/lib/door';
 import { useMall } from '@/lib/engine';
 import { face, own } from '@/lib/pics';
 import type { Shop } from '@/lib/types';
@@ -11,8 +13,10 @@ import { Icon } from './Icon';
 /** واجهة المحل: حجر أبيض وبضاعته ورا الزجاج، والاسم ينكتب على اللوحة الفارغة */
 export function Front({ s, eager }: { s: Shop; eager?: boolean }) {
   const { cfg } = useMall();
+  const router = useRouter();
+  const to = `/store/?id=${s.id}`;
   return (
-    <Link className="front" href={`/store/?id=${s.id}`} data-own={own(cfg, `face.${s.id}`) ? '' : undefined}>
+    <Link className="front" href={to} onClick={(e) => enter(e, () => router.push(to), asset(`img/360/in-${look(s)}.webp`))} data-own={own(cfg, `face.${s.id}`) ? '' : undefined}>
       <img src={face(cfg, s)} width={800} height={1200} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
       <span className="sign">
         <b>{s.name}</b>
