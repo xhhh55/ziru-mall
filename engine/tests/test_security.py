@@ -190,7 +190,10 @@ def test_logs_have_no_customer_data(w: World, caplog: pytest.LogCaptureFixture) 
     caplog.set_level("INFO")
     o = w.place(("s1", [("s1p1", 9000, 1)]), device="7" * 64)[0]
     w.http.get(f"/v1/orders/{o['id']}/invoice.pdf", headers=w.head(device="7" * 64))
-    txt = " ".join(str(r.__dict__) for r in caplog.records if r.name.startswith("ziru"))
+    # السجل ينكتب بعد ما يوصل الجواب للزبون بلحظة، فننتظره
+    end = time.monotonic() + 3
+    while "invoice.pdf" not in (txt := " ".join(str(r.__dict__) for r in caplog.records if r.name.startswith("ziru"))) and time.monotonic() < end:
+        time.sleep(0.02)
     assert "/v1/orders/{oid}/invoice.pdf" in txt
     for secret in (o["id"], o["cust"]["phone"], o["cust"]["name"], "7" * 64):
         assert secret not in txt
