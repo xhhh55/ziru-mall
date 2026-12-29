@@ -398,6 +398,7 @@ const ACT: Record<string, string> = {
   'team.add': 'ضاف حساب',
   'team.edit': 'عدّل حساب',
   'team.reset': 'طلّع كلمة سر',
+  'me.reset': 'بدّل كلمة سره',
   'team.remove': 'حذف حساب',
 };
 export function Log() {

@@ -188,8 +188,8 @@ export function Shell({ children }: { children: ReactNode }) {
       document.body.textContent = 'افتح اللوحة من عنوانها.';
       return;
     }
-    const m = /^#setup-([\w-]{8,80})$/.exec(location.hash);
-    if (m) setClaim(m[1]!);
+    const m = /^#(?:setup-([\w-]{8,80})|(reset-[\w-]{8,80}))$/.exec(location.hash);
+    if (m) setClaim((m[1] ?? m[2])!);
     start();
   }, []);
   let v: ReactNode;

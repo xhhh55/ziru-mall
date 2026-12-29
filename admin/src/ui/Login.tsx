@@ -57,11 +57,12 @@ export function Login() {
     </Gate>
   );
 }
-/** أول مرة: صاحب السوق يفتح حسابه برابط يشتغل مرة وحدة */
+/** صاحب السوق: أول مرة يفتح حسابه، أو نسى كلمة السر. الرابط يشتغل مرة وحدة */
 export function Claim({ code, done }: { code: string; done: () => void }) {
   const [e, setE] = useState('');
   const [p, setP] = useState('');
   const [busy, run] = useAct();
+  const again = code.startsWith('reset-');
   return (
     <Gate>
       <form
@@ -75,17 +76,17 @@ export function Claim({ code, done }: { code: string; done: () => void }) {
           });
         }}
       >
-        <h1>افتح حساب صاحب السوق</h1>
-        <p>هذا الرابط يشتغل مرة وحدة. اختار إيميلك وكلمة سر تعرفها بس إنت.</p>
+        <h1>{again ? 'كلمة سر جديدة' : 'افتح حساب صاحب السوق'}</h1>
+        <p>{again ? 'هذا الرابط يشتغل مرة وحدة. اكتب إيميل حسابك، واختار كلمة سر تعرفها بس إنت.' : 'هذا الرابط يشتغل مرة وحدة. اختار إيميلك وكلمة سر تعرفها بس إنت.'}</p>
         <Field t="الإيميل">
           <input type="email" dir="ltr" autoComplete="username" required maxLength={80} value={e} onChange={(x) => setE(x.target.value)} />
         </Field>
         <Secret v={p} set={setP} fresh />
         <Btn type="submit" y busy={busy}>
-          افتح الحساب
+          {again ? 'احفظها وادخل' : 'افتح الحساب'}
         </Btn>
         <button type="button" className="tx" onClick={done}>
-          عندي حساب، أريد أدخل
+          {again ? 'تذكرتها، أريد أدخل' : 'عندي حساب، أريد أدخل'}
         </button>
       </form>
     </Gate>
