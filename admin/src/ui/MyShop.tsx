@@ -3,6 +3,7 @@ import { asset } from '@/lib/base';
 import { useApp, useLoad, useMe } from '~/lib/app';
 import { shops } from '~/lib/data';
 import { Empty, Head, Wait } from './kit';
+import { ShopLink } from './Poster';
 import { ShopEdit } from './ShopForm';
 import { Icon } from './Icon';
 
@@ -19,7 +20,7 @@ export function MyShop() {
         </a>
       </Head>
       <div className="narrow">
-        <Wait q={q}>{(s) => (s ? <ShopEdit s={s} saved={q.again} /> : <Empty t="محلك ما موجود. راسل الإدارة" />)}</Wait>
+        <Wait q={q}>{(s) => (s ? <><ShopLink s={s} /><ShopEdit s={s} saved={q.again} /></> : <Empty t="محلك ما موجود. راسل الإدارة" />)}</Wait>
       </div>
     </>
   );

@@ -783,10 +783,13 @@ summary{min-block-size:46px;display:flex;align-items:center;cursor:pointer;font-
 .res dl{display:grid;inline-size:100%;margin-block:8px;color:var(--m)}
 .res dl div{display:flex;justify-content:space-between;gap:14px;padding-block:5px;border-block-start:1px solid var(--l)}
 .res dd{color:var(--k);font-weight:550}
+.res .none{display:grid;justify-items:start;gap:22px;max-inline-size:620px}
+.res .none dd{font-weight:650}
+.calc [hidden]{display:none}
 .res .nd{margin-block:8px;color:var(--m)}
 .res li .btn{margin-block-start:14px}
 .res footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px 30px;padding-block-start:28px}
-.res footer p{display:grid;max-inline-size:60ch}
+.res footer p{display:grid;max-inline-size:60ch;margin-inline-end:auto}
 .res footer .price b{font-size:clamp(32px,3.4vw,50px);line-height:1.2}
 .draw{grid-area:1/2;position:sticky;inset-block-start:var(--top);display:grid;grid-template-rows:minmax(0,1fr) auto;align-self:start;block-size:calc(100svh - var(--top));background:var(--s)}
 .iso{inline-size:100%;block-size:100%;padding:clamp(18px,3vw,48px)}

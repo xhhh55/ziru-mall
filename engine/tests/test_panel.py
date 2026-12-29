@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from conftest import C1, C2, OWNER, V1, V2, World, oid
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 STAFF, STAFF2, D1, D2, OFF = (f"00000000-0000-0000-0000-0000000000{x}" for x in ("d1", "d2", "e1", "e2", "f1"))
 Do = Callable[..., Any]
@@ -103,7 +104,7 @@ def test_products(do: Do, w: World) -> None:
     pid = do(
         V1,
         "select public.save_product(%s) r",
-        {"shop": "s1", "n": "مادة المحل", "d": "tiles", "p": 7000, "st": 4, "sc": ["trade"], "xp": ["shops/s1/aa-1"]},
+        {"shop": "s1", "n": "مادة المحل", "d": "tiles", "p": 7000, "st": 4, "sc": ["trade"], "ph": "shops/s1/aa-0", "xp": ["shops/s1/aa-1"]},
     )
     x = next(i for s in do(None, "select public.catalog() r")["shops"] if s["id"] == "s1" for i in s["items"] if i["id"] == pid)
     assert (x["p"], x["st"], x["sc"], x["xp"]) == (7000, 4, ["trade"], ["shops/s1/aa-1"])
@@ -131,6 +132,29 @@ def test_products(do: Do, w: World) -> None:
     assert w.sql("select 1 from public.products where id = %s", pid)
     assert do(V2, "select public.drop_products(array[%s]) r", pid) == 0
     assert do(V1, "select public.drop_products(array[%s]) r", pid) == 1
+
+
+def test_import(do: Do, w: World) -> None:
+    rows = [
+        {"n": "كاشي مستورد", "d": "tiles", "p": 12000, "u": "م²", "st": 40},
+        {"n": "بلا سعر", "d": "tiles"},
+        {"n": "ويا صورة", "d": "tiles", "p": 900, "ph": "shops/s1/im-1"},
+        {"n": "صورة غيره", "d": "tiles", "p": 900, "ph": "shops/s2/im-1"},
+    ]
+    a = do(V1, "select public.import_products('s1', %s) r", Jsonb(rows))
+    assert [x["s"] for x in a] == ["new", "bad", "new", "bad"]
+    # بلا صورة تبقى مخفية، وأول صورة تطلعها
+    live = "select live from public.products where id = %s"
+    assert [w.sql(live, a[i]["id"])[0]["live"] for i in (0, 2)] == [False, True]
+    # نفس الملف مرة ثانية ما يكرر، والسعر الجديد يتعدل وحده
+    assert [x["s"] for x in do(V1, "select public.import_products('s1', %s) r", Jsonb([rows[0], {"n": "ويا صورة", "p": 950}]))] == ["same", "edit"]
+    assert do(V1, "select public.import_products('s1', %s) r", Jsonb([{"id": a[0]["id"], "ph": "shops/s1/im-2"}]))[0]["s"] == "edit"
+    assert w.sql(live, a[0]["id"])[0]["live"]
+    do(V2, "select public.import_products('s1', %s) r", Jsonb(rows), bad="denied")
+    do(None, "select public.import_products('s1', %s) r", Jsonb(rows), bad="permission denied")
+    # محل ما يوصل لمادة غيره بالكود
+    assert do(V2, "select public.import_products('s2', %s) r", Jsonb([{"id": a[0]["id"], "p": 1}]))[0]["s"] == "bad"
+    assert do(V1, "select public.drop_products(array[%s,%s]) r", a[0]["id"], a[2]["id"]) == 2
 
 
 def test_link_and_move(do: Do, w: World) -> None:
@@ -302,7 +326,7 @@ def test_push(do: Do, w: World) -> None:
 
 def test_demo(do: Do, w: World) -> None:
     w.sql("insert into public.shops(id,name,demo) values ('dm1','عرض',true),('dm2','عرض عليه طلب',true)")
-    w.sql("insert into public.products(id,shop_id,name,dept,price) values ('dm2p1','dm2','مادة','tiles',1000)")
+    w.sql("insert into public.products(id,shop_id,name,dept,price,img) values ('dm2p1','dm2','مادة','tiles',1000,'porc_beige')")
     i, _ = buy(do, "dm2", [("dm2p1", 1000, 1)])
     do(STAFF2, "select public.drop_demo() r", bad="denied")
     assert do(OWNER, "select public.drop_demo() r") == 1

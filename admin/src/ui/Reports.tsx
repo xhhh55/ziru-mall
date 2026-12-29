@@ -4,7 +4,7 @@ import { fmt } from '@/lib/base';
 import { DEPTS } from '@/lib/catalog';
 import type { DeptKey } from '@/lib/types';
 import { can, useAct, useApp, useLoad, useMe } from '~/lib/app';
-import { bday, csv, shops } from '~/lib/data';
+import { bday, excel, shops } from '~/lib/data';
 import { rpc } from '~/lib/db';
 import { Btn, Head, Money, Seg, Wait } from './kit';
 import { Days, Ranks, type Day } from './Chart';
@@ -59,7 +59,7 @@ export function Reports() {
   const down = (d: Stats): void =>
     void run(async () => {
       const part = (t: string, h: string[], l: (string | number)[][]): (string | number)[][] => [[t], h, ...l, []];
-      csv(`report-${a}-${b}.csv`, [
+      await excel(`report-${a}-${b}`, 'التقرير', [
         ...part('الخلاصة', ['البند', 'الرقم'], [['من', a], ['إلى', b], ['الطلبات', d.now.n], ['المبيعات', d.now.v], ['منها توصيل', d.now.fee], ['واصلة', d.now.done], ['ملغية', d.cancel], ['زبائن', d.now.people], ['تسعيرات', d.quotes.n], ['تسعيرات صارت طلب', d.quotes.won]]),
         ...part('كل يوم', ['اليوم', 'الطلبات', 'المبيعات'], d.days.map((x) => [x.d, x.n, x.v])),
         ...part('المحلات', ['المحل', 'الطلبات', 'المبيعات'], d.shops.map((x) => [x.k, x.n, x.v])),

@@ -1,9 +1,11 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { asset, fmt, nItems, num, qty, obj, store } from '@/lib/base';
 import { areas, CEIL, FLOOR, plan, RULES, WALL, WIN, type Room, type Rules } from '@/lib/calc';
 import { texture } from '@/lib/catalog';
-import { add, toast, useMall } from '@/lib/engine';
+import { add, ask, toast, useMall } from '@/lib/engine';
+import type { QLine } from '@/lib/quotes';
 import { PAINT } from '@/lib/room';
 import { Price, Shot, Stepper } from './bits';
 import { Icon } from './Icon';
@@ -151,6 +153,16 @@ export function Calculator() {
     toast(t, { label: 'افتح السلة', run: () => location.assign(asset('cart/')) });
   };
   const m2 = (x: string): number => (x === 'floor' ? a.floor : x === 'wall' ? a.walls : a.ceil);
+  /* المول بعده ما بيه هالخامات: الكمية تنحسب من القياس وحده وتروح تسعيرة */
+  const bare = !rows.length;
+  const spare = 1 + u.waste / 100;
+  const litres = (m: number): number => Math.ceil((m * u.coats) / u.paint / 18);
+  const want: QLine[] = [];
+  if (k.floor) want.push({ n: 'كاشي أرضية', q: Math.ceil(a.floor * spare), u: 'م²', d: 'tiles' });
+  if (k.wall.startsWith('paint')) want.push({ n: 'صبغ حيطان، سطل 18 لتر', q: litres(a.walls), u: 'سطل', d: 'paint' });
+  else if (k.wall) want.push({ n: 'تغليف حيطان', q: Math.ceil(a.walls * spare), u: 'م²', d: 'clad' });
+  if (k.ceil === 'ceiling') want.push({ n: 'سقف ثانوي جبس', q: Math.ceil(a.ceil), u: 'م²', d: 'gyps' });
+  else if (k.ceil) want.push({ n: 'صبغ سقف، سطل 18 لتر', q: litres(a.ceil), u: 'سطل', d: 'paint' });
   const NAME: Record<string, string> = { floor: 'الأرضية', wall: 'الحيطان', ceil: 'السقف' };
   return (
     <div className="calc">
@@ -168,7 +180,7 @@ export function Calculator() {
             <span>
               الحيطان <b>{fmt(a.walls)}</b> م²
             </span>
-            <span className="cost">
+            <span className="cost" hidden={bare}>
               <i>المواد </i>
               <Price n={total} />
             </span>
@@ -207,7 +219,29 @@ export function Calculator() {
       </div>
       <section className="res" aria-labelledby="rz">
         <h2 id="rz">تحتاج</h2>
-        <ul>
+        {bare ? (
+          <div className="none">
+            {want.length ? (
+              <>
+                <p>ماكو محل ينزّل هالخامات بهالوقت. هاي كمياتها ويا هدر القص، ارسلها والمحلات ترجعلك بأسعارها.</p>
+                <dl>
+                  {want.map((x) => (
+                    <div key={x.n}>
+                      <dt>{x.n}</dt>
+                      <dd>{qty(x.q, x.u)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <Link className="btn y big" href="/quote/?new=1" onClick={() => ask({ sector: 'home', size: Math.round(a.floor), lines: want })}>
+                  اطلب تسعيرة
+                </Link>
+              </>
+            ) : (
+              <p>اختار خامة للأرضية أو الحيطان، وتطلع كميتها هنا.</p>
+            )}
+          </div>
+        ) : null}
+        <ul hidden={bare}>
           {main.map((x) => {
             const area = x.at.u === 'م²';
             const net = m2(x.key);
@@ -243,7 +277,7 @@ export function Calculator() {
             );
           })}
         </ul>
-        <footer>
+        <footer hidden={bare}>
           <p>
             {more.length ? `وياها مواد الشغل: ${more.map((x) => x.why).join('، ')}` : 'المواد كلها'}
             <Price n={total} />
@@ -252,9 +286,14 @@ export function Calculator() {
             <Icon n="cart" />
             ضيف كل الكميات للسلة
           </button>
+          {live.length ? (
+            <Link className="lnk" href="/quote/?new=1" onClick={() => ask({ sector: 'home', size: Math.round(a.floor), lines: live.map((x) => ({ n: x.at.n, q: x.q, u: x.at.u, d: x.at.d, i: x.at.id })) })}>
+              خلي المحلات تسعّر هالكميات
+            </Link>
+          ) : null}
         </footer>
       </section>
-      <details className="rules">
+      <details className="rules" hidden={bare}>
         <summary>أرقام الحساب</summary>
         <p>معدلات شائعة، والشغل يختلف من أسطة لأسطة. عدّلها إذا يعرف أسطتك أدق.</p>
         <div className="dims">
@@ -268,7 +307,7 @@ export function Calculator() {
           ))}
         </div>
       </details>
-      <section className="bill" aria-labelledby="bl">
+      <section className="bill" aria-labelledby="bl" hidden={bare}>
         <h2 id="bl">القائمة كاملة</h2>
         <ul>
           {rows.map((x) => {

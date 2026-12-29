@@ -10,6 +10,7 @@ import { ago, shops, wa, type ShopRow } from '~/lib/data';
 import { accounts, db, must, rpc } from '~/lib/db';
 import { ask, Btn, Empty, Field, Head, Seek, Sheet, Switch, Wait } from './kit';
 import { Pass, type NewPass } from './Pass';
+import { ShopLink } from './Poster';
 import { checkShop, ShopEdit, ShopFields, shopVals } from './ShopForm';
 import { Icon } from './Icon';
 
@@ -289,11 +290,16 @@ function ShopSheet({ s, m, own, onClose, again, setPass }: { s: ShopRow; m: Memb
           <Icon n="tag" />
           منتجاته
         </Link>
+        <Link className="btn ghost sm" href={`/import/?shop=${s.id}`}>
+          <Icon n="up" />
+          ارفع بضاعته من إكسل
+        </Link>
         <a className="btn ghost sm" href={asset(`store/?id=${s.id}`)} target="_blank" rel="noopener">
           <Icon n="eye" />
           شوفه بالموقع
         </a>
       </div>
+      <ShopLink s={s} />
       <ShopEdit s={s} saved={again} />
       <section className="sec">
         <h3>حساب صاحب المحل</h3>

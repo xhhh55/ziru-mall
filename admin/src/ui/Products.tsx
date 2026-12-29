@@ -1,19 +1,22 @@
 'use client';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fmt, nItems } from '@/lib/base';
 import { DEPTS } from '@/lib/catalog';
 import { autoSectors, SECTORS, type SectorKey } from '@/lib/config';
 import type { DeptKey } from '@/lib/types';
 import { can, useAct, useApp, useLate, useLoad, useMe } from '~/lib/app';
-import { bday, csv, DEPT, PCOLS, shops, term, type Product, type ShopRow } from '~/lib/data';
+import { bday, excel, DEPT, PCOLS, shops, term, type Product, type ShopRow } from '~/lib/data';
 import { db, must, rpc, wipeFree } from '~/lib/db';
 import { ask, Btn, Empty, Field, Head, Num, Pager, Seek, Seg, Sheet, Switch, Wait } from './kit';
-import { Thumb } from './Photo';
+import { Thumb, useUpload } from './Photo';
+import { Icon } from './Icon';
+import { Labels } from './Poster';
 import { ProductSheet } from './Product';
 
 const SIZE = 50;
-type Tab = 'all' | 'low' | 'out' | 'off';
+type Tab = 'all' | 'low' | 'out' | 'off' | 'pic';
 export function Products() {
   const me = useMe();
   const boss = can(me, 'catalog');
@@ -41,6 +44,7 @@ export function Products() {
     if (tab === 'low') r = r.gt('stock', 0).lte('stock', 3);
     if (tab === 'out') r = r.eq('stock', 0);
     if (tab === 'off') r = r.eq('live', false);
+    if (tab === 'pic') r = r.is('img', null).is('photo', null);
     return r;
   };
   const l = useLoad(async () => {
@@ -48,6 +52,24 @@ export function Products() {
     if (r.error) throw r.error;
     return { n: r.count ?? 0, rows: r.data as unknown as Product[] };
   }, [tab, s, shop, dept, sec, at, v.products]);
+  /* بلا صورة = مخفية. ينعد بس حتى يطلع التبويب إذا بيه شي */
+  const bare = useLoad(async () => {
+    let r = db().from('products').select('id', { count: 'exact', head: true }).is('img', null).is('photo', null);
+    if (shop) r = r.eq('shop_id', shop);
+    return (await r).count ?? 0;
+  }, [shop, v.products, l.d]);
+  const up = useUpload('');
+  const snap = (p: Product): void =>
+    up.pick(
+      false,
+      ([ph]) =>
+        ph &&
+        void run(async () => {
+          await rpc('save_product', { p: { id: p.id, ph, live: true } });
+          l.again();
+        }, `${p.name} صارت بالموقع`),
+      `shops/${p.shop_id}`,
+    );
   const id = sp.get('id');
   const one = useLoad(async () => (id && id !== 'new' ? (must(await db().from('products').select(PCOLS).eq('id', id).maybeSingle()) as unknown as Product | null) : null), [id]);
   const show = (x: string | null): void => router.replace(x ? `/products/?id=${x}` : '/products/', { scroll: false });
@@ -71,7 +93,7 @@ export function Products() {
         if (r.data.length < 1000) break;
       }
       const nm = new Map(sl.d?.map((x) => [x.id, x.name]));
-      csv(`products-${bday()}.csv`, [['الاسم', 'المحل', 'القسم', 'السعر', 'الوحدة', 'المخزون', 'انباعت', 'بالموقع'], ...rows.map((p) => [p.name, nm.get(p.shop_id) ?? '', DEPTS[p.dept] ?? '', p.price, p.unit, p.stock ?? '', p.sold, p.live ? 'إي' : 'مخفية'])]);
+      await excel(`products-${bday()}`, 'المنتجات', [['الاسم', 'المحل', 'القسم', 'السعر', 'الوحدة', 'المخزون', 'انباعت', 'بالموقع', 'كود المول (لا تغيّره)'], ...rows.map((p) => [p.name, nm.get(p.shop_id) ?? '', DEPTS[p.dept] ?? '', p.price, p.unit, p.stock ?? '', p.sold, p.live ? 'إي' : 'مخفية', p.id])]);
     });
   const list = sl.d ?? [];
   const page = l.d?.rows ?? [];
@@ -82,6 +104,10 @@ export function Products() {
         <Btn i="save" className="ghost" busy={busy} onClick={down}>
           نزّلها إكسل
         </Btn>
+        <Link className="btn ghost" href={shop && boss ? `/import/?shop=${shop}` : '/import/'}>
+          <Icon n="up" />
+          ارفع من إكسل
+        </Link>
         <Btn y i="plus" onClick={() => show('new')}>
           مادة جديدة
         </Btn>
@@ -89,6 +115,7 @@ export function Products() {
       <Seg
         l={[
           ['all', 'الكل'],
+          ...(bare.d || tab === 'pic' ? [['pic', 'بلا صورة', bare.d ?? 0] as const] : []),
           ['low', 'قليلة'],
           ['out', 'خلصت'],
           ['off', 'مخفية'],
@@ -137,7 +164,8 @@ export function Products() {
                       <th scope="col" className="ck">
                         <input
                           type="checkbox"
-                          aria-label="حدد كل الصفحة"
+                          id="ckall"
+                          aria-label="حدد كل المواد بهالصفحة"
                           checked={allOn}
                           onChange={() =>
                             setSel((m) => {
@@ -148,6 +176,7 @@ export function Products() {
                             })
                           }
                         />
+                        <label htmlFor="ckall">حدد الكل</label>
                       </th>
                       <th scope="col">المادة</th>
                       <th scope="col">السعر</th>
@@ -157,7 +186,7 @@ export function Products() {
                   </thead>
                   <tbody>
                     {d.rows.map((p) => (
-                      <tr key={p.id} data-on={sel.has(p.id) || undefined} data-off={!p.live || undefined}>
+                      <tr key={p.id} data-on={sel.has(p.id) || undefined} data-off={(!p.live && !!(p.img || p.photo)) || undefined}>
                         <td className="ck">
                           <input
                             type="checkbox"
@@ -173,7 +202,13 @@ export function Products() {
                           />
                         </td>
                         <th scope="row" className="pic">
-                          <Thumb x={p} />
+                          {p.img || p.photo ? (
+                            <Thumb x={p} />
+                          ) : (
+                            <button type="button" className="th nil" disabled={busy || up.busy} aria-label={`صوّر ${p.name}`} onClick={() => snap(p)}>
+                              <Icon n="cam" />
+                            </button>
+                          )}
                           <span>
                             <button type="button" className="cover" onClick={() => show(p.id)}>
                               {p.name}
@@ -191,7 +226,13 @@ export function Products() {
                         </td>
                         <td>{p.stock == null ? <small>ما محدد</small> : p.stock === 0 ? <span className="tag" data-s="cancel">خلصت</span> : p.stock <= 3 ? <span className="tag" data-s="new">باقي {fmt(p.stock)}</span> : fmt(p.stock)}</td>
                         <td>
-                          <Switch on={p.live} set={() => flip(p)} busy={busy} label={`${p.name} بالموقع`} />
+                          {p.img || p.photo ? (
+                            <Switch on={p.live} set={() => flip(p)} busy={busy} label={`${p.name} بالموقع`} />
+                          ) : (
+                            <button type="button" className="tx do" disabled={busy || up.busy} onClick={() => snap(p)}>
+                              صوّرها
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -201,11 +242,16 @@ export function Products() {
               <Pager n={d.n} at={at} size={SIZE} set={setAt} />
             </>
           ) : (
-            <Empty t={s || dept || sec ? 'ماكو مادة بهذا البحث' : tab === 'all' ? 'بعد ماكو منتجات' : 'ماكو، كلشي تمام'}>
+            <Empty t={s || dept || sec ? 'ماكو مادة بهذا البحث' : tab === 'all' ? 'بعد ماكو منتجات' : tab === 'pic' ? 'كل المواد عندها صورة' : 'ماكو، كلشي تمام'}>
               {tab === 'all' && !s && !dept && !sec ? (
-                <Btn y onClick={() => show('new')}>
-                  نزّل أول مادة
-                </Btn>
+                <div className="row">
+                  <Link className="btn y" href={shop && boss ? `/import/?shop=${shop}` : '/import/'}>
+                    ارفعها كلها من إكسل
+                  </Link>
+                  <Btn className="ghost" onClick={() => show('new')}>
+                    مادة مادة
+                  </Btn>
+                </div>
               ) : null}
             </Empty>
           )
@@ -222,6 +268,7 @@ export function Products() {
           </button>
         </div>
       ) : null}
+      {up.input}
       {bulk ? <Bulk l={[...sel.values()]} shops={list} boss={boss} onClose={() => setBulk(false)} done={() => { setSel(new Map()); setBulk(false); l.again(); }} /> : null}
       {id === 'new' && sl.d ? <ProductSheet p={null} shop={me.shop?.id ?? shop} shops={list} onClose={() => show(null)} saved={l.again} /> : null}
       {id && id !== 'new' && one.d?.id === id && sl.d ? <ProductSheet key={id} p={one.d} shop={one.d.shop_id} shops={list} onClose={() => show(null)} saved={() => { l.again(); one.again(); }} /> : null}
@@ -235,6 +282,8 @@ function Bulk({ l, shops, boss, onClose, done }: { l: Product[]; shops: ShopRow[
   const [dir, setDir] = useState<'up' | 'down'>('down');
   const [pct, setPct] = useState<number | null>(null);
   const [to, setTo] = useState('');
+  const [tags, setTags] = useState(false);
+  const seen = useMemo(() => l.filter((p) => p.live), [l]);
   const [busy, run] = useAct();
   const ids = l.map((p) => p.id);
   const many = (f: (part: string[]) => Promise<unknown>, t: string): void =>
@@ -314,6 +363,15 @@ function Bulk({ l, shops, boss, onClose, done }: { l: Product[]; shops: ShopRow[
           </Btn>
         </div>
       </section>
+      <section className="sec">
+        <h3>ملصقات للرف</h3>
+        <p className="mut">اسم المادة وسعرها وباركود يفتح صفحتها بالموقع، بصورها وتقييماتها.</p>
+        <Btn className="sm" disabled={!seen.length} onClick={() => setTags(true)}>
+          جهّز الملصقات
+        </Btn>
+        {seen.length < l.length ? <small className="mut">المخفي من الموقع ما ينطبع إله ملصق، لأن كوده ما يفتح.</small> : null}
+      </section>
+      {tags ? <Labels l={seen} onClose={() => setTags(false)} /> : null}
       {boss ? (
         <section className="sec">
           <Field t="المحل" say="تنتقل المادة نفسها ويا تقييماتها. إذا تريدها عند الاثنين، افتح المادة واربطها.">

@@ -10,16 +10,25 @@ import { Btn, Seek, Sheet } from './kit';
 import { Icon } from './Icon';
 
 export const picUrl = (x: { img?: string | null; photo?: string | null }): string => (x.photo ? media(x.photo) : plain({ im: x.img ?? null }, true));
-export const Thumb = ({ x, big }: { x: { img?: string | null; photo?: string | null }; big?: boolean }) => <img className={big ? 'th big' : 'th'} src={picUrl(x)} alt="" loading="lazy" decoding="async" width={big ? 200 : 56} height={big ? 200 : 56} />;
+export const Thumb = ({ x, big }: { x: { img?: string | null; photo?: string | null }; big?: boolean }) =>
+  !x.img && !x.photo ? (
+    <span className="th nil">
+      <Icon n="cam" />
+    </span>
+  ) : (
+    <img className={big ? 'th big' : 'th'} src={picUrl(x)} alt="" loading="lazy" decoding="async" width={big ? 200 : 56} height={big ? 200 : 56} />
+  );
 
 /** يرفع صورة وحدة أو أكثر لمجلد محل */
-export function useUpload(dir: string, max = 1400): { busy: boolean; pick: (multi: boolean, done: (paths: string[]) => void) => void; input: React.ReactNode } {
+export function useUpload(dir: string, max = 1400): { busy: boolean; pick: (multi: boolean, done: (paths: string[]) => void, to?: string) => void; input: React.ReactNode } {
   const ref = useRef<HTMLInputElement>(null);
   const cb = useRef<(p: string[]) => void>(() => undefined);
+  const where = useRef(dir);
   const [busy, run] = useAct();
   return {
     busy,
-    pick: (multi, done) => {
+    pick: (multi, done, to) => {
+      where.current = to ?? dir;
       cb.current = done;
       ref.current!.multiple = multi;
       ref.current!.click();
@@ -36,7 +45,7 @@ export function useUpload(dir: string, max = 1400): { busy: boolean; pick: (mult
           if (l.length)
             void run(async () => {
               const out: string[] = [];
-              for (const f of l) out.push(await upload(dir, await shrink(f, max)));
+              for (const f of l) out.push(await upload(where.current, await shrink(f, max)));
               cb.current(out);
             });
         }}

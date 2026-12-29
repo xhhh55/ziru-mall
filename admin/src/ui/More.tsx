@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { fmt, showPhone, when } from '@/lib/base';
 import { can, leave, PERMS, readAll, setSound, soundOn, useAct, useApp, useLate, useLoad, useMe, ding, type Note, type Perm, type Role } from '~/lib/app';
-import { ago, bday, csv, save, wa } from '~/lib/data';
+import { ago, bday, excel, save, wa } from '~/lib/data';
 import { accounts, db, must, Oops, rpc } from '~/lib/db';
 import { ask, askText, Btn, Empty, Field, Head, Money, Pager, Seek, Seg, Sheet, Switch, Wait } from './kit';
 import { login, Secret } from './Login';
@@ -39,7 +39,7 @@ export function People() {
         all.push(...r.rows);
         if (r.rows.length < 50) break;
       }
-      csv(`customers-${bday()}.csv`, [['الاسم', 'الموبايل', 'العنوان', 'الطلبات', 'الملغية', 'المجموع'], ...all.map((p) => [p.name, p.ph, p.addr, p.n, p.x, p.v])]);
+      await excel(`customers-${bday()}`, 'الزبائن', [['الاسم', 'الموبايل', 'العنوان', 'الطلبات', 'الملغية', 'المجموع'], ...all.map((p) => [p.name, p.ph, p.addr, p.n, p.x, p.v])]);
     });
   return (
     <>
@@ -380,6 +380,7 @@ const ACT: Record<string, string> = {
   'shop.link': 'سوى حساب محل',
   'product.add': 'نزّل مادة',
   'product.edit': 'عدّل مادة',
+  'product.import': 'رفع بضاعة من إكسل',
   'product.bulk': 'غيّر مجموعة مواد',
   'product.link': 'ربط مادة بمحلات',
   'product.move': 'نقل مواد لمحل',
@@ -443,7 +444,7 @@ export function Log() {
                     <b>{x.who === me.email ? 'إنت' : x.who || 'النظام'}</b>
                     <span>
                       {ACT[x.act] ?? x.act}
-                      <small>{x.act.startsWith('order') ? <bdi dir="ltr">{x.ref}</bdi> : null} {x.act === 'shop.edit' || x.act === 'product.bulk' ? '' : x.info}</small>
+                      <small>{x.act.startsWith('order') ? <bdi dir="ltr">{x.ref}</bdi> : null} {x.act === 'shop.edit' || x.act === 'product.bulk' ? '' : x.act === 'product.import' ? x.info.replace(/^(\d+)\/(\d+)$/, '$1 جديدة، $2 تحدّثت') : x.info}</small>
                     </span>
                     <time>{when(x.at)}</time>
                   </li>

@@ -103,13 +103,9 @@ export const LIB: { im: string; n: string; d: DeptKey }[] = (() => {
 export const UNITS = ['قطعة', 'طقم', 'م²', 'متر', 'كيس', 'سطل', 'لوح', 'لفة', 'رول', 'لتر', 'كغم', 'كارتون'];
 export const ETA = ['نفس اليوم', 'يوم واحد', 'يومين', '3 أيام', '4 أيام', '5 أيام', '6 أيام', 'أسبوع'];
 
-/** ملف يفتح بإكسل عربي. خلية تبدي برمز معادلة تنكتب كنص */
-export function csv(file: string, rows: (string | number)[][]): void {
-  const cell = (v: string | number): string => {
-    const s = typeof v === 'number' ? String(v) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
-    return `"${s.replaceAll('"', '""')}"`;
-  };
-  save(file, new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+/** ملف إكسل. الكاتب ينزل بس من ينضغط الزر */
+export async function excel(file: string, n: string, rows: (string | number | null)[][]): Promise<void> {
+  save(`${file}.xlsx`, (await import('./sheet')).book([{ n, rows }]));
 }
 export function save(file: string, b: Blob): void {
   const a = document.createElement('a');

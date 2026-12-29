@@ -122,8 +122,11 @@ function Side({ me, path, unread, shut }: { me: Me; path: string; unread: number
     </>
   );
 }
+/** صفحة تنفتح من داخل صفحة: نفس صلاحيتها، ونفس مكانها بالقائمة */
+const UNDER: Record<string, string> = { '/import/': '/products/' };
 function Frame({ me, children }: { me: Me; children: ReactNode }) {
-  const path = usePathname();
+  const here = usePathname();
+  const path = UNDER[here] ?? here;
   const { notes } = useApp();
   const [all, setAll] = useState(false);
   const unread = notes.filter((n) => !n.read).length;

@@ -42,7 +42,11 @@ export function Today() {
   const seeStats = me.role === 'vendor' || can(me, 'reports');
   const o = useLoad(async () => (seeOrders ? (must(await db().from('orders').select(OCOLS).in('status', ['new', 'ok', 'prep', 'ship']).order('created_at').limit(60)) as unknown as OrderRow[]).sort((a, b) => rank(a) - rank(b)).slice(0, 8) : null), [v.orders, seeOrders]);
   const st = useLoad(async () => (seeStats ? stats(back(13), bday(), null) : null), [v.orders, seeStats]);
+  /* مواد نزلت من إكسل بلا صورة: مخفية لحد ما تتصوّر */
+  const goods = me.role === 'vendor' || can(me, 'catalog');
+  const bare = useLoad(async () => (goods ? ((await db().from('products').select('id', { count: 'exact', head: true }).is('img', null).is('photo', null)).count ?? 0) : 0), [v.products, goods]);
   const l = todo(me);
+  if (bare.d) l.push([fmt(bare.d), 'مواد مخفية، تنتظر صورة', '/products/?t=pic']);
   const wk = st.d?.days.slice(7).reduce((s, d) => s + d.v, 0) ?? 0;
   const pw = st.d?.days.slice(0, 7).reduce((s, d) => s + d.v, 0) ?? 0;
   const show = (id: string | null): void => router.replace(id ? `/?id=${id}` : '/', { scroll: false });
@@ -51,6 +55,14 @@ export function Today() {
     <>
       <Head t={me.shop?.name ?? (me.name ? `هلا ${me.name}` : 'اليوم')} say={day(Date.now())} />
       {me.shop && !me.shop.live ? <p className="bar bad">محلك مخفي من الموقع هسه. راسل الإدارة حتى يرجع.</p> : null}
+      {me.shop && me.n.products === 0 ? (
+        <p className="bar">
+          <span>محلك بعده فارغ. إذا بضاعتك مكتوبة بإكسل، ترفعها كلها مرة وحدة.</span>
+          <Link className="btn y sm" href="/import/">
+            ارفع بضاعتك
+          </Link>
+        </p>
+      ) : null}
       <div className="today">
         <section className="todo" aria-labelledby="td">
           <h2 id="td">{l.length ? 'ينتظرك' : 'ماكو شي ينتظر. كلشي ماشي'}</h2>

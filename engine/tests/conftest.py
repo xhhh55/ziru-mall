@@ -67,9 +67,9 @@ insert into auth.users(id, email) values ('00000000-0000-0000-0000-0000000000a1'
   ('00000000-0000-0000-0000-0000000000c1','c1@x.test'),('00000000-0000-0000-0000-0000000000c2','c2@x.test');
 insert into public.shops(id, name, area, phone, hours, fee) select 's'||n, nm, 'الكرادة', '0770 123 4567', '9 - 9', fee
   from (values (1,'بيت الكاشي',5000),(2,'أصباغ النخبة',3000),(3,'محل ثالث',0)) t(n,nm,fee);
-insert into public.products(id, shop_id, pos, name, dept, price, unit, stock) values
+insert into public.products(id, shop_id, pos, name, dept, price, unit, stock, img) select t.*, 'porc_beige' from (values
   ('s1p1','s1',1,'سيراميك جدران 30×60','tiles',9000,'م²',null),('s1p2','s1',2,'لاصق كاشي','tiles',8750,'كيس',10),('s1p3','s1',3,'قطعة أخيرة','tiles',1000,'قطعة',5),
-  ('s2p1','s2',1,'صبغ بلاستك مطفي','paint',5000,'لتر',100),('s2p2','s2',2,'فرشة','paint',2500,'قطعة',0),('s3p1','s3',1,'مادة','tiles',100,'قطعة',null);
+  ('s2p1','s2',1,'صبغ بلاستك مطفي','paint',5000,'لتر',100),('s2p2','s2',2,'فرشة','paint',2500,'قطعة',0),('s3p1','s3',1,'مادة','tiles',100,'قطعة',null)) t;
 insert into public.members values ('00000000-0000-0000-0000-0000000000a1','owner',null,'owner@x.test'),('00000000-0000-0000-0000-0000000000b1','vendor','s1','v1@x.test'),('00000000-0000-0000-0000-0000000000b2','vendor','s2','v2@x.test');
 insert into public.customers(user_id, phone) values ('00000000-0000-0000-0000-0000000000c1','07701110001'),('00000000-0000-0000-0000-0000000000c2','07701110002');
 """
