@@ -1,0 +1,775 @@
+'use client';
+// حالة الموقع كلها بمكان واحد: الكتالوج، السلة، الحساب، الطلبات، والإعلانات.
+// أسماء الخزن نفس الاستوديو (tsh_*) حتى السلة والحساب والتصاميم تبقى وحدة بين الصفحتين
+import { useSyncExternalStore } from 'react';
+import { HOUSE_ADS } from './ads';
+import { arr, num, obj, store, str, uid } from './base';
+import { build, cleanShop, guessSpace, isDept, isSpace, SPACES, type Catalog } from './catalog';
+import { cleanConfig, hrefOf, isSector, type Config, type SectorKey } from './config';
+import type { Live } from './live';
+import type { Account, Ad, Address, Customer, Home, Notice, Offer, Order, OrderLine, Shop, Space, SpaceKey, Status, Ticket, Topic } from './types';
+
+interface State {
+  /** wait: قبل ما نتصل. on: متصل. off: بلا اتصال وتشتغل بالبضاعة المحفوظة */
+  mode: 'wait' | 'on' | 'off';
+  cat: Catalog;
+  /** اللي تتحكم بيه اللوحة: ترتيب الرئيسية، الصور، التواصل، وإيقاف الطلبات */
+  cfg: Config;
+  ads: Ad[];
+  home: Home;
+  fav: Set<string>;
+  acct: Account | null;
+  guest: boolean;
+  orders: Record<string, Order>;
+  my: string[];
+  notes: Notice[];
+  tickets: Ticket[];
+}
+
+const H0 = (): Home => ({ name: 'سلتي', wall: 'brick', spaces: [] });
+const cat0 = build([], false);
+const cfg0 = cleanConfig({});
+const blank = (): State => ({ mode: 'wait', cat: cat0, cfg: cfg0, ads: HOUSE_ADS, home: H0(), fav: new Set(), acct: null, guest: false, orders: {}, my: [], notes: [], tickets: [] });
+const S = blank();
+/** نفس اللي انكتب بالصفحة وقت البناء. أي جزء يصحى متأخر يبدي منه، وبعدها ياخذ بيانات الزبون */
+const S0: Readonly<State> = blank();
+
+let version = 0;
+const subs = new Set<() => void>();
+const emit = (): void => {
+  version++;
+  subs.forEach((f) => f());
+};
+const subscribe = (f: () => void): (() => void) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+/** أي تغيير بالحالة يعيد رسم اللي يستعملها */
+export function useMall(): Readonly<State> {
+  const v = useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  );
+  return v ? S : S0;
+}
+export const mall = (): Readonly<State> => S;
+
+/* ---------- رسالة قصيرة أسفل الشاشة ---------- */
+export interface Toast {
+  id: number;
+  text: string;
+  act?: { label: string; run: () => void };
+}
+let toastNow: Toast | null = null;
+const toastSubs = new Set<() => void>();
+export function toast(text: string, act?: Toast['act']): void {
+  toastNow = act ? { id: Date.now(), text, act } : { id: Date.now(), text };
+  toastSubs.forEach((f) => f());
+}
+export const useToast = (): Toast | null =>
+  useSyncExternalStore(
+    (f) => {
+      toastSubs.add(f);
+      return () => toastSubs.delete(f);
+    },
+    () => toastNow,
+    () => null,
+  );
+
+/* ---------- تنظيف البيانات المخزونة ---------- */
+const qty = (n: unknown): number => num(n, 0, 99999);
+function cleanHome(v: unknown): Home {
+  const h = obj(v);
+  return {
+    name: str(h.name || 'سلتي', 30),
+    wall: str(h.wall || 'brick', 10),
+    spaces: arr(h.spaces)
+      .map(obj)
+      .filter((s) => isSpace(s.k))
+      .slice(0, 40)
+      .map((s): Space => {
+        const k = s.k as SpaceKey;
+        return {
+          id: str(s.id, 40).replace(/[^\w-]/g, '') || uid('r'),
+          k,
+          n: str(s.n || SPACES[k].n, 24),
+          c: /^#[0-9a-f]{6}$/i.test(String(s.c)) ? String(s.c) : '#111111',
+          off: !!s.off,
+          b: qty(s.b),
+          items: Object.fromEntries(
+            Object.entries(obj(s.items))
+              .map(([id, q]): [string, number] => [id.slice(0, 60), qty(q)])
+              .filter(([, q]) => q > 0),
+          ),
+        };
+      }),
+  };
+}
+const STATUS: Status[] = ['new', 'ok', 'prep', 'ship', 'done', 'cancel'];
+export const STAGES: [Status, string][] = [
+  ['new', 'جديد'],
+  ['ok', 'مقبول'],
+  ['prep', 'يتجهّز'],
+  ['ship', 'بالطريق'],
+  ['done', 'وصل'],
+];
+const okStatus = (s: unknown): Status => (STATUS.includes(s as Status) ? (s as Status) : 'new');
+const cleanCust = (v: unknown): Customer => {
+  const c = obj(v);
+  const slot = str(c.slot, 2);
+  return {
+    name: str(c.name, 60),
+    phone: str(c.phone, 24),
+    addr: str(c.addr, 190),
+    floor: str(c.floor, 20),
+    day: num(c.day),
+    slot: slot === 'am' || slot === 'pm' || slot === 'ev' ? slot : '',
+    note: str(c.note, 200),
+  };
+};
+export function cleanOrder(v: unknown): Order | null {
+  const o = obj(v);
+  const id = str(o.id, 16);
+  if (!id) return null;
+  return {
+    id,
+    shopId: str(o.shopId, 40),
+    shopName: str(o.shopName, 50),
+    items: arr(o.items)
+      .slice(0, 100)
+      .map(obj)
+      .map(
+        (i): OrderLine => ({
+          n: str(i.n, 70),
+          u: str(i.u, 14),
+          p: num(i.p),
+          q: num(i.q),
+          d: isDept(i.d) ? i.d : 'decor',
+          i: str(i.i, 60),
+          r: str(i.r, 24),
+        }),
+      ),
+    fee: num(o.fee),
+    total: num(o.total),
+    status: okStatus(o.status),
+    created: num(o.created),
+    hist: arr(o.hist)
+      .slice(-20)
+      .map(obj)
+      .map((h) => ({ s: okStatus(h.s), t: num(h.t) })),
+    cust: o.cust ? cleanCust(o.cust) : null,
+    rv: Object.fromEntries(Object.entries(obj(o.rv)).map(([k, n]): [string, number] => [k, num(n, 0, 5)])),
+    local: !!o.local,
+    ...(isSector(o.sector) ? { sector: o.sector } : {}),
+    ...(obj(o.drv).name ? { drv: { name: str(obj(o.drv).name, 60), phone: str(obj(o.drv).phone, 24) } } : {}),
+    ...(o.why ? { why: str(o.why, 200) } : {}),
+    ...(o.edited ? { edited: true } : {}),
+  };
+}
+export const FLOORS = ['أرضي', 'الأول', 'الثاني', 'الثالث', 'الرابع وفوق'];
+export const cleanAddr = (v: unknown): Address => {
+  const a = obj(v);
+  return {
+    n: str(a.n || a.area, 20),
+    gov: str(a.gov || 'بغداد', 20),
+    area: str(a.area, 40),
+    st: str(a.st, 40),
+    house: str(a.house, 12),
+    mark: str(a.mark, 120),
+    floor: FLOORS.includes(String(a.floor)) ? String(a.floor) : FLOORS[0]!,
+  };
+};
+export const addrLine = (a: Address): string => [a.gov !== 'بغداد' ? a.gov : '', a.area, a.st, a.house && `دار ${a.house}`, a.mark].filter(Boolean).join('، ').slice(0, 190);
+export const okMail = (m: string): boolean => /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(m);
+function cleanAcct(phone: string, ok: boolean, v: unknown): Account {
+  const { name, email, phone2, kind, addrs, phone: _p, ...rest } = obj(v);
+  void _p;
+  return {
+    phone,
+    ok,
+    name: str(name, 60),
+    email: okMail(str(email, 80)) ? str(email, 80) : '',
+    phone2: /^07\d{9}$/.test(String(phone2)) ? String(phone2) : '',
+    kind: str(kind, 5),
+    addrs: arr(addrs)
+      .filter((a) => obj(a).area)
+      .slice(0, 6)
+      .map(cleanAddr),
+    rest,
+  };
+}
+
+/* ---------- السلة ---------- */
+let live: Live | null = null;
+let cartT = 0;
+let cartU = '';
+let pushT: ReturnType<typeof setTimeout> | undefined;
+function keepHome(): void {
+  store.set('tsh_home', { ...S.home, t: cartT, u: cartU });
+  emit();
+}
+async function pushCart(): Promise<void> {
+  clearTimeout(pushT);
+  pushT = undefined;
+  if (live?.me) await live.cart({ ...S.home, t: cartT }).catch((e: unknown) => console.warn(e));
+}
+function saveHome(): void {
+  cartT = Date.now();
+  S.home = { ...S.home };
+  keepHome();
+  if (S.acct?.ok) {
+    clearTimeout(pushT);
+    pushT = setTimeout(() => void pushCart(), 1200);
+  }
+}
+/** سلة الزائر تندمج ويا سلة حسابه أول ما يدخل، وبعدها الأحدث هي الصح */
+function syncCart(remote: unknown): void {
+  const me = S.acct?.phone ?? '';
+  const rt = num(obj(remote).t, 0, 1e15);
+  const rc = remote ? cleanHome(remote) : null;
+  let push = false;
+  if (cartU && cartU !== me) {
+    S.home = rc ?? H0();
+    cartT = rt;
+  } else if (!cartU && lines().length) {
+    for (const s of rc?.spaces ?? []) {
+      const m = S.home.spaces.find((q) => q.k === s.k && q.n === s.n);
+      if (m) for (const [k, v] of Object.entries(s.items)) m.items[k] = Math.max(m.items[k] ?? 0, v);
+      else S.home.spaces.push(s);
+    }
+    cartT = Date.now();
+    push = true;
+  } else if (rc && rt > cartT) {
+    S.home = rc;
+    cartT = rt;
+  } else push = cartT > rt;
+  cartU = me;
+  keepHome();
+  if (push) void pushCart();
+}
+export interface Line {
+  x: Offer;
+  q: number;
+  s: Space;
+}
+export const lines = (home: Home = S.home): Line[] =>
+  home.spaces.filter((s) => !s.off).flatMap((s) => Object.entries(s.items).flatMap(([id, q]) => (S.cat.byId.has(id) ? [{ x: S.cat.byId.get(id)!, q, s }] : [])));
+export const inCart = (id: string, home: Home = S.home): number => home.spaces.reduce((a, s) => a + (s.items[id] ?? 0), 0);
+export interface Basket {
+  shop: Shop;
+  l: Line[];
+  sub: number;
+}
+/** السلة مجمّعة حسب المحل: كل محل يستلم طلبه بس */
+export function byShop(): Basket[] {
+  const m = new Map<string, Basket>();
+  for (const r of lines()) {
+    const g = m.get(r.x.shop.id) ?? { shop: r.x.shop, l: [], sub: 0 };
+    g.l.push(r);
+    g.sub += r.x.p * r.q;
+    m.set(r.x.shop.id, g);
+  }
+  return [...m.values()];
+}
+function spaceFor(x: Offer): Space {
+  const k = guessSpace(x);
+  const found = S.home.spaces.find((s) => s.k === k);
+  if (found) return found;
+  const s: Space = { id: uid('r'), k, n: SPACES[k].n, c: '#111111', off: false, b: 0, items: {} };
+  S.home.spaces.push(s);
+  return s;
+}
+export function add(id: string, q = 1, quiet = false): void {
+  const x = S.cat.byId.get(id);
+  if (!x) return;
+  if (x.st === 0) return toast(`${x.n} خلصت من المحل`);
+  const s = spaceFor(x);
+  s.items = { ...s.items, [id]: qty((s.items[id] ?? 0) + q) };
+  saveHome();
+  if (!quiet) toast(`${x.n} صارت بالسلة`);
+}
+export function setQty(space: string, id: string, q: number): void {
+  const s = S.home.spaces.find((v) => v.id === space);
+  if (!s) return;
+  const { [id]: _old, ...others } = s.items;
+  void _old;
+  s.items = qty(q) > 0 ? { ...s.items, [id]: qty(q) } : others;
+  if (!Object.keys(s.items).length) S.home.spaces = S.home.spaces.filter((v) => v !== s);
+  saveHome();
+}
+
+/** نفس المواد من محلات ثانية: يحسب السعر والتوصيل والحد الأدنى */
+export interface Saving {
+  save: number;
+  swaps: { from: Offer; to: Offer; q: number }[];
+  before: number;
+  after: number;
+}
+export function saver(): Saving | null {
+  const q = new Map<string, number>();
+  for (const r of lines()) q.set(r.x.id, (q.get(r.x.id) ?? 0) + r.q);
+  const at = [...q.keys()].map((id) => S.cat.byId.get(id)!);
+  if (!at.length) return null;
+  const n = at.map((x) => q.get(x.id)!);
+  const alt = at.map((x, i) => S.cat.same(x).filter((y) => y.id === x.id || y.st === undefined || y.st >= n[i]!));
+  const cost = (a: Offer[]): { c: number; low: number } => {
+    const m = new Map<Shop, number>();
+    let c = 0;
+    a.forEach((x, i) => {
+      c += x.p * n[i]!;
+      m.set(x.shop, (m.get(x.shop) ?? 0) + x.p * n[i]!);
+    });
+    let low = 0;
+    for (const [s, v] of m) {
+      c += s.fee;
+      if (s.min && v < s.min) low++;
+    }
+    return { c, low };
+  };
+  const base = cost(at);
+  let cur = at;
+  let best = base;
+  const tryIt = (t: Offer[]): boolean => {
+    const v = cost(t);
+    if (v.c >= best.c || v.low > best.low) return false;
+    cur = t;
+    best = v;
+    return true;
+  };
+  for (let round = 0, better = true; better && round < 12; round++) {
+    better = false;
+    alt.forEach((list, i) => {
+      for (const y of list) if (y.id !== cur[i]!.id && tryIt(cur.map((x, j) => (j === i ? y : x)))) better = true;
+    });
+    const ids = [...new Set(cur.map((x) => x.shop.id))];
+    for (const a of ids)
+      for (const b of ids) {
+        if (a === b) continue;
+        const moved = cur.map((x, i) => (x.shop.id === a ? alt[i]!.find((z) => z.shop.id === b) : x));
+        if (moved.every((x): x is Offer => !!x) && tryIt(moved)) better = true;
+      }
+  }
+  const save = base.c - best.c;
+  if (save < 500) return null;
+  const count = (a: Offer[]): number => new Set(a.map((x) => x.shop.id)).size;
+  return { save, swaps: at.flatMap((x, i) => (x.id === cur[i]!.id ? [] : [{ from: x, to: cur[i]!, q: n[i]! }])), before: count(at), after: count(cur) };
+}
+export function applySaving(v: Saving): void {
+  const m = new Map(v.swaps.map((s) => [s.from.id, s.to.id]));
+  for (const s of S.home.spaces) {
+    if (s.off) continue;
+    const next: Record<string, number> = {};
+    for (const [k, q] of Object.entries(s.items)) next[m.get(k) ?? k] = (next[m.get(k) ?? k] ?? 0) + q;
+    s.items = next;
+  }
+  saveHome();
+}
+
+/* ---------- المحفوظات ---------- */
+let favP: Record<string, boolean> = {};
+let favBusy = false;
+async function flushFav(): Promise<void> {
+  if (!live?.me || favBusy) return;
+  favBusy = true;
+  try {
+    for (const [id, on] of Object.entries(favP)) {
+      await live.fav(id, on);
+      if (favP[id] === on) delete favP[id];
+    }
+    store.set('tsh_favp', favP);
+  } catch (e) {
+    console.warn(e);
+  }
+  favBusy = false;
+}
+function keepFav(): void {
+  store.set('tsh_fav', [...S.fav]);
+  store.set('tsh_favp', favP);
+  emit();
+}
+export function toggleFav(id: string): void {
+  const on = !S.fav.has(id);
+  if (on && S.fav.size >= 300) return toast('المحفوظات وصلت 300، احذف شي قديم');
+  S.fav = on ? new Set([id, ...S.fav]) : new Set([...S.fav].filter((k) => k !== id));
+  favP[id] = on;
+  keepFav();
+  void flushFav();
+}
+async function syncFav(l: Live): Promise<void> {
+  const me = S.acct?.phone ?? '';
+  const by = store.get('tsh_favu');
+  if (by && by !== me) {
+    favP = {};
+    S.fav = new Set();
+  } else if (!by) for (const k of S.fav) favP[k] ??= true;
+  const set = new Set(await l.favs());
+  for (const [k, on] of Object.entries(favP)) on ? set.add(k) : set.delete(k);
+  S.fav = set;
+  store.set('tsh_favu', me);
+  keepFav();
+  void flushFav();
+}
+
+/* ---------- الحساب ---------- */
+export const addresses = (): Address[] =>
+  S.acct?.addrs.length
+    ? S.acct.addrs
+    : arr(store.get('tsh_addrs'))
+        .filter((a) => obj(a).area)
+        .slice(0, 6)
+        .map(cleanAddr);
+export const lastCust = (): { name: string; phone: string } => {
+  const c = obj(store.get('tsh_cust'));
+  return { name: S.acct?.name || str(c.name, 60), phone: S.acct?.phone || str(c.phone, 24) };
+};
+export const passGate = (): void => {
+  S.guest = true;
+  store.set('zm_in', 1);
+  emit();
+};
+/** دخل قبل بهذا الجهاز، بحساب أو زائر */
+export const wasInside = (): boolean => !!store.get('zm_in') || !!store.get('tsh_acct') || !!store.get('tsh_c');
+export async function sms(): Promise<boolean> {
+  return (await ready).smsOn().catch(() => false);
+}
+export async function sendCode(phone: string): Promise<void> {
+  await (await ready).send(phone);
+}
+function enter(l: Live): void {
+  if (!l.me) return;
+  S.acct = cleanAcct(l.me.phone, true, l.me.data);
+  store.set('zm_in', 1);
+  syncCart(l.me.cart);
+  void syncFav(l).catch((e: unknown) => console.warn(e));
+  void loadNotes();
+}
+export async function verifyCode(phone: string, code: string): Promise<Account> {
+  const l = await ready;
+  await l.verify(phone, code);
+  enter(l);
+  await pullOrders();
+  emit();
+  return S.acct!;
+}
+/** حساب محفوظ على هذا الجهاز بس، لحد ما يشتغل كود التحقق */
+export const localAccount = (): Account | null => {
+  const a = obj(store.get('tsh_acct'));
+  return typeof a.phone === 'string' && /^07\d{9}$/.test(a.phone) ? cleanAcct(a.phone, false, a) : null;
+};
+export async function saveAccount(a: Account): Promise<void> {
+  const { phone, ok, rest, ...data } = a;
+  const clean = cleanAcct(phone, ok, { ...rest, ...data });
+  const row = { ...clean.rest, name: clean.name, email: clean.email, phone2: clean.phone2, kind: clean.kind, addrs: clean.addrs };
+  if (ok) await (await ready).save(row);
+  else store.set('tsh_acct', { phone, ...row });
+  S.acct = clean;
+  store.set('zm_in', 1);
+  store.set('tsh_cust', { name: clean.name, phone, addr: clean.addrs[0] ? addrLine(clean.addrs[0]) : '' });
+  if (clean.addrs.length) store.set('tsh_addrs', clean.addrs);
+  emit();
+}
+export async function signOut(): Promise<void> {
+  const a = S.acct;
+  if (a?.ok) {
+    await pushCart();
+    await live?.out(true);
+  }
+  for (const k of ['tsh_acct', 'tsh_cust', 'tsh_addrs', 'zm_in', 'zm_seen', ...(a?.ok ? ['tsh_home', 'tsh_fav', 'tsh_favp', 'tsh_favu', 'tsh_myorders', 'tsh_info'] : [])]) store.del(k);
+}
+export async function deleteAccount(): Promise<void> {
+  await live?.drop();
+  await signOut();
+}
+
+/* ---------- الطلبات ---------- */
+const saveLocal = (): void =>
+  void store.set(
+    'tsh_orders',
+    Object.values(S.orders).filter((o) => o.local),
+  );
+const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[x % 31]).join('');
+const tries = new Map<string, string>();
+export interface Placed {
+  made: string[];
+  bad: string[];
+  why: string;
+}
+/** كل محل طلب منفصل. إذا انقطع النت بعد الإرسال، المحاولة الثانية ترسل نفس الرقم فما يتكرر الطلب */
+export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, notes: Record<string, string>, sector: SectorKey): Promise<Placed> {
+  const out: Placed = { made: [], bad: [], why: '' };
+  const info = obj(store.get('tsh_info'));
+  for (const g of byShop()) {
+    if (skip.has(g.shop.id)) continue;
+    const now = Date.now();
+    const o: Order = {
+      id: newCode(),
+      shopId: g.shop.id,
+      shopName: g.shop.name,
+      items: g.l.map((r) => ({ n: r.x.n, u: r.x.u, p: r.x.p, q: r.q, d: r.x.d, i: r.x.id, r: r.s.n })),
+      fee: g.shop.fee,
+      total: g.sub + g.shop.fee,
+      status: 'new',
+      created: now,
+      hist: [{ s: 'new', t: now }],
+      cust: cleanCust({ ...cust, note: notes[g.shop.id] }),
+      rv: {},
+      local: !!g.shop.local,
+      sector,
+    };
+    try {
+      if (!o.local) {
+        const k = JSON.stringify([o.shopId, o.items, o.cust]);
+        o.id = tries.get(k) ?? o.id;
+        tries.set(k, o.id);
+        const saved = cleanOrder(await (await ready).place(o));
+        if (saved) Object.assign(o, saved);
+        tries.delete(k);
+      }
+      S.orders[o.id] = o;
+      out.made.push(o.id);
+      info[o.id] = { cust: o.cust };
+      for (const r of g.l) delete r.s.items[r.x.id];
+    } catch (e) {
+      console.warn(e);
+      out.why = e instanceof Error ? e.message : '';
+      out.bad.push(g.shop.name);
+    }
+  }
+  S.home.spaces = S.home.spaces.filter((s) => Object.keys(s.items).length);
+  S.my = [...out.made, ...S.my];
+  store.set(
+    'tsh_info',
+    Object.fromEntries(
+      S.my
+        .filter((i) => info[i])
+        .slice(0, 60)
+        .map((i) => [i, info[i]]),
+    ),
+  );
+  store.set('tsh_myorders', S.my);
+  saveLocal();
+  saveHome();
+  return out;
+}
+export const orderCust = (o: Order): Customer | null => {
+  const c = obj(obj(store.get('tsh_info'))[o.id]).cust;
+  return c ? cleanCust(c) : o.cust;
+};
+export async function cancelOrder(o: Order): Promise<void> {
+  if (o.local) S.orders[o.id] = { ...o, status: 'cancel', hist: [...o.hist, { s: 'cancel', t: Date.now() }] };
+  else {
+    const r = cleanOrder(await (await ready).cancel(o.id));
+    if (r) S.orders[r.id] = r;
+  }
+  saveLocal();
+  emit();
+}
+export async function rate(o: Order, product: string, stars: number, text: string): Promise<void> {
+  await (await ready).rate(o.id, product, stars, text);
+  S.orders[o.id] = { ...o, rv: { ...S.orders[o.id]?.rv, [product]: stars } };
+  emit();
+}
+/* ---------- الدعم ---------- */
+const TOPICS: Topic[] = ['order', 'product', 'deliver', 'pay', 'shop', 'other'];
+function cleanTicket(v: unknown): Ticket | null {
+  const t = obj(v);
+  const id = num(t.id);
+  if (!id) return null;
+  return {
+    id,
+    topic: TOPICS.includes(t.topic as Topic) ? (t.topic as Topic) : 'other',
+    order: str(t.order, 16),
+    status: t.status === 'done' ? 'done' : t.status === 'wait' ? 'wait' : 'open',
+    t: num(t.t),
+    msgs: arr(t.msgs)
+      .map(obj)
+      .map((m) => ({ id: num(m.id), us: m.us === true, who: str(m.who, 60), b: str(m.b, 1000), t: num(m.t) })),
+  };
+}
+/** محادثات هذا الزبون مع الإدارة، من جهازه أو من حسابه */
+export async function loadTickets(): Promise<void> {
+  const l = await ready;
+  if (!l.known) return;
+  S.tickets = (await l.tickets()).map(cleanTicket).filter((t): t is Ticket => !!t);
+  emit();
+}
+export async function openTicket(t: { name: string; phone: string; topic: Topic; order: string; body: string }): Promise<number> {
+  const id = num(await (await ready).openTicket(t));
+  store.set('tsh_cust', { ...obj(store.get('tsh_cust')), name: t.name, phone: t.phone });
+  await loadTickets();
+  return id;
+}
+export async function sayTicket(id: number, text: string): Promise<void> {
+  await (await ready).sayTicket(id, text);
+  await loadTickets();
+}
+export const reviews = async (product: string): Promise<Awaited<ReturnType<Live['reviews']>>> => (await ready).reviews(product);
+async function pullOrders(): Promise<void> {
+  if (!live?.known) return;
+  const l = (await live.mine()).map(cleanOrder).filter((o): o is Order => !!o);
+  for (const o of l) S.orders[o.id] = o;
+  const more = l.map((o) => o.id).filter((i) => !S.my.includes(i));
+  if (more.length) {
+    S.my = [...S.my, ...more];
+    store.set('tsh_myorders', S.my);
+  }
+  emit();
+}
+async function loadNotes(): Promise<void> {
+  if (!live?.me) return;
+  S.notes = (await live.notes()).map(obj).map((n) => ({
+    id: num(n.id),
+    kind: str(n.kind, 20),
+    ref: str(n.ref, 60),
+    title: str(n.title, 120),
+    body: str(n.body, 300),
+    read: !!n.read,
+    created_at: str(n.created_at, 40),
+  }));
+  emit();
+}
+export async function readNotes(): Promise<void> {
+  const top = S.notes[0]?.id;
+  if (!top || S.notes.every((n) => n.read) || !live) return;
+  await live.seen(top);
+  S.notes = S.notes.map((n) => ({ ...n, read: true }));
+  emit();
+}
+
+/* ---------- الإعلانات ---------- */
+/** إعلان من لوحة الإدارة: فيديو أو صورة، وما يودّي لبرّا الموقع أبداً */
+function cleanAd(v: unknown, media: string): Ad | null {
+  const a = obj(v);
+  if (a.on === false) return null;
+  const file = (f: unknown): string | null => (typeof f === 'string' && /^[\w-]{6,80}$/.test(f) ? `${media}ads/${f}` : null);
+  const up = file(a.up);
+  const tall = file(a.tall);
+  const film = a.kind === 'video';
+  const pieces = arr(a.p)
+    .filter((k): k is string => typeof k === 'string' && /^\w+$/.test(k))
+    .slice(0, 4);
+  const title = str(a.t, 40);
+  if (!up && !(title && pieces.length)) return null;
+  const say = str(a.say, 90).trim();
+  return {
+    id: str(a.id, 40),
+    kind: up ? (film ? 'video' : 'image') : 'motion',
+    title,
+    ...(say ? { say } : {}),
+    href: hrefOf(a.go) ?? '/stores/',
+    cta: str(a.cta, 20).trim() || 'شوف العرض',
+    src: up,
+    ...(tall ? (film ? { tallSrc: tall } : { tall }) : {}),
+    ...(up && (a.ink === 'k' || a.ink === 'w') ? { ink: a.ink } : {}),
+    pieces,
+  };
+}
+
+/* ---------- التشغيل ---------- */
+let begun = false;
+let openLive!: (l: Live) => void;
+let failLive!: (e: unknown) => void;
+const ready = new Promise<Live>((y, n) => {
+  openLive = y;
+  failLive = n;
+});
+ready.catch(() => undefined);
+
+function site(v: unknown, media: string, list: Shop[]): void {
+  const r = obj(v);
+  S.cfg = cleanConfig(r);
+  S.cat = build(list, S.cfg.hide);
+  const off = new Set(arr(obj(r.ads).off).map(String));
+  const house = HOUSE_ADS.filter((a) => !off.has(a.id));
+  const mine = arr(obj(r.ads).list)
+    .map((a) => cleanAd(a, media))
+    .filter((a): a is Ad => !!a);
+  /* إعلانات المحلات من اللوحة أول، وبعدها إعلانات المول */
+  S.ads = [...mine, ...house].slice(0, 10);
+}
+
+/** ينادى مرة وحدة من أول صفحة تفتح */
+export function start(): void {
+  if (begun) return;
+  begun = true;
+  const saved = obj(store.get('tsh_home'));
+  S.home = cleanHome(saved);
+  cartT = num(saved.t, 0, 1e15);
+  cartU = str(saved.u, 11);
+  S.fav = new Set(
+    arr(store.get('tsh_fav'))
+      .filter((k): k is string => typeof k === 'string')
+      .slice(0, 300),
+  );
+  favP = Object.fromEntries(Object.entries(obj(store.get('tsh_favp'))).map(([k, v]) => [k, !!v]));
+  S.my = arr(store.get('tsh_myorders'))
+    .filter((k): k is string => typeof k === 'string')
+    .slice(0, 300);
+  for (const v of arr(store.get('tsh_orders'))) {
+    const o = cleanOrder(v);
+    if (o) S.orders[o.id] = { ...o, local: true };
+  }
+  S.guest = !!store.get('zm_in');
+  S.acct = localAccount();
+  emit();
+  void connect().catch((e: unknown) => {
+    console.warn(e);
+    S.mode = 'off';
+    failLive(e);
+    emit();
+  });
+}
+async function connect(): Promise<void> {
+  const { Live, MEDIA, poll } = await import('./live');
+  const old = obj(store.get('tsh_cat'));
+  let v = 0;
+  const take = (r: Record<string, unknown>): void => {
+    site(
+      r.site,
+      MEDIA,
+      arr(r.shops)
+        .map((s) => cleanShop(s, MEDIA))
+        .filter((s): s is Shop => !!s),
+    );
+    v = num(r.v, 0, 1e15);
+  };
+  /* آخر نسخة محفوظة تنعرض فوراً، والخادم يرسل من جديد بس إذا تغيّر شي */
+  if (old.v && Array.isArray(old.shops)) {
+    take(old);
+    emit();
+  }
+  live = await Live.open();
+  openLive(live);
+  if (live.me) {
+    S.acct = null;
+    enter(live);
+  }
+  emit();
+  const l = live;
+  poll(async () => {
+    const r = await l.catalog(v).catch((e: unknown) => {
+      if (S.mode === 'wait') {
+        S.mode = 'off';
+        emit();
+      }
+      throw e;
+    });
+    if (r.shops) {
+      take(r);
+      store.set('tsh_cat', r);
+    }
+    if (r.shops || S.mode !== 'on') {
+      S.mode = 'on';
+      emit();
+    }
+  }, 60_000);
+  const open = (): boolean => S.my.some((i) => S.orders[i] && !S.orders[i].local && !['done', 'cancel'].includes(S.orders[i].status));
+  let first = true;
+  poll(async () => {
+    if (!first && !open()) return;
+    first = false;
+    await pullOrders();
+    await loadNotes();
+  }, 20_000);
+}

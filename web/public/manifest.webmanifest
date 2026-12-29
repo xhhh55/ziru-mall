@@ -1,0 +1,21 @@
+{
+  "name": "ZIRU MALL",
+  "short_name": "ZIRU MALL",
+  "description": "مول تجهيز البيوت والمشاريع ببغداد",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./home/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "السوق", "url": "./market/" },
+    { "name": "السلة", "url": "./cart/" },
+    { "name": "الحاسبة", "url": "./calculator/" }
+  ]
+}

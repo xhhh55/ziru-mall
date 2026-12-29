@@ -1,0 +1,19 @@
+{
+  "name": "ziru",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "web",
+    "admin"
+  ],
+  "scripts": {
+    "types": "npm run types --workspaces",
+    "build": "npm run build --workspaces",
+    "ship:site": "npm run build -w web && node web/tools/ship.mjs",
+    "ship:panel": "npm run build -w admin && node admin/tools/ship.mjs"
+  }
+}
