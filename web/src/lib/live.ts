@@ -1,10 +1,8 @@
 // الربط ويا القاعدة
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { API, KEY, MEDIA } from './api';
+import { API, KEY } from './api';
 import { arr, num, obj, str } from './base';
 
-export { MEDIA };
-export { poll } from './poll';
 
 export class LiveError extends Error {
   constructor(readonly code: string) {
@@ -76,15 +74,6 @@ export class Live {
     }
     return this.secret;
   }
-  catalog = async (v: number): Promise<Record<string, unknown>> => {
-    const r = obj(await this.rpc('catalog', { v }));
-    for (const s of arr(r.shops))
-      for (const x of arr(obj(s).items).map(obj)) {
-        if (x.ph) x.ph = MEDIA + String(x.ph);
-        if (x.xp) x.xp = arr(x.xp).map((p) => MEDIA + String(p));
-      }
-    return r;
-  };
   get known(): boolean {
     return this.secret !== null || this.me !== null;
   }

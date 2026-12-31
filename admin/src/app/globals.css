@@ -447,6 +447,30 @@ button.th.nil{position:relative;z-index:1;color:var(--k);background:var(--y)}
 .talk textarea{resize:none}
 
 /* اليوم والتقارير */
+/* قائمة الافتتاح: اللي خلص يصغر، والخطوة الجاية بيها الشرح والزر */
+.steps{margin-block-end:28px;border:1.5px solid var(--k)}
+.steps>header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:18px 26px 12px}
+.steps>header h2{font-size:22px}
+.steps>header p{color:var(--m)}
+.steps>header .tx{margin-inline-start:auto}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:4px 14px;padding:12px 26px;border-block-start:1px solid var(--l)}
+.steps li>i{display:grid;place-items:center;inline-size:34px;block-size:34px;border-radius:50%;background:var(--s);font-weight:650;font-size:16px}
+.steps li>i .ic{inline-size:18px;block-size:18px}
+.steps li[data-ok]{padding-block:6px;color:var(--m)}
+.steps li[data-ok]>i{background:none;color:var(--ok)}
+.steps li[data-ok] b{font-weight:500}
+.steps li[data-now]>i,.steps li[data-now] .btn:first-child{background:var(--y)}
+.steps li p{color:var(--m);font-size:15px;max-inline-size:62ch}
+.steps .row,.pend .row{margin:0;justify-content:end}
+.pend{border-block-start:1px solid var(--l)}
+.pend li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 20px;padding-block:12px;border-block-end:1px solid var(--l)}
+.pend b{font-size:17px}
+.pend b a{text-decoration:none}
+.pend p{color:var(--m);font-size:15px}
+.sheet .guide,.guide{padding:14px 20px 18px;margin-block-end:18px;background:var(--k);color:var(--w)}
+.guide h3{font-size:19px;margin:0}
+.steps+.today{margin-block-start:0}
+.today+.steps{margin-block:28px 0}
 .today{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px}
 .todo{padding:22px 26px;background:var(--s)}
 .todo h2{font-size:22px;margin-block-end:8px}
@@ -539,6 +563,13 @@ button.th.nil{position:relative;z-index:1;color:var(--k);background:var(--y)}
   .plate p{display:none}
   .gate>.in{align-content:start;padding:36px var(--pad)}
   .today{grid-template-columns:1fr;gap:12px}
+  .steps>header{padding:16px 18px 10px}
+  .steps li{grid-template-columns:30px minmax(0,1fr);padding-inline:18px}
+  .steps li>i{inline-size:30px;block-size:30px;align-self:start}
+  .steps li .row{grid-column:2;justify-content:start;margin-block:8px 4px}
+  .steps li .row:empty{display:none}
+  .pend li{grid-template-columns:1fr}
+  .pend .row{justify-content:start}
   .todo,.now{padding:20px}
   .toast{inset-block-end:calc(84px + env(safe-area-inset-bottom))}
   .pick{inset-block-end:calc(80px + env(safe-area-inset-bottom))}

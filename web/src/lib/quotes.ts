@@ -1,8 +1,8 @@
 // تسعيرة المشروع: شكل البيانات، وحساب أرخص خلطة بين العروض ويا أجور التوصيل
 import { arr, num, obj, str } from './base';
-import { isDept, isSpace, SPACES } from './catalog';
+import { isDept, isSpace, sold, SPACES } from './catalog';
 import { isSector, type SectorKey } from './config';
-import type { DeptKey, SpaceKey } from './types';
+import type { DeptKey, Offer, SpaceKey } from './types';
 
 export interface QLine {
   n: string;
@@ -12,6 +12,8 @@ export interface QLine {
   /** رقم المنتج إذا مختار من السوق */
   i?: string;
 }
+/** مادة من السوق سطر بالتسعيرة. الصنف اللي ما عند أي محل ينكتب اسمه بس */
+export const asLine = (x: Offer, q: number): QLine => ({ n: x.n, q, u: x.u, d: x.d, ...(sold(x) ? { i: x.id } : {}) });
 export interface QPrice {
   p: number;
   n?: string;

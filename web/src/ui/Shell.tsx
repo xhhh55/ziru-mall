@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { asset, showPhone } from '@/lib/base';
-import { DEPTS, GROUPS } from '@/lib/catalog';
+import { DEPTS } from '@/lib/catalog';
 import { hrefOf, SECTORS } from '@/lib/config';
 import { lines, start, useMall, useToast } from '@/lib/engine';
 import { own } from '@/lib/pics';
@@ -23,6 +23,9 @@ const NAV: [string, string][] = [
   ['/atelier/', 'الأتيليه'],
   ['/calculator/', 'الحاسبة'],
 ];
+
+/** العروض تبين من يصير أكو سعر نازل */
+const navOf = (off: boolean): [string, string][] => (off ? NAV : NAV.filter(([h]) => !h.includes('off=')));
 
 function ToastBar() {
   const t = useToast();
@@ -53,12 +56,12 @@ function ToastBar() {
 
 /** الأقسام كلها بفروعها: لوحة تحت الشريط بالحاسبة، وصفحة كاملة بالموبايل */
 function Menu({ path, shut }: { path: string; shut: () => void }) {
-  const { cfg } = useMall();
+  const { cat, cfg } = useMall();
   return (
     <div id="menu" className="menu">
       <nav aria-label="القائمة">
         <div className="names">
-          {NAV.map(([h, t]) => (
+          {navOf(cat.off).map(([h, t]) => (
             <Link key={h} href={h} aria-current={path === h ? 'page' : undefined} onClick={shut}>
               {t}
             </Link>
@@ -80,7 +83,7 @@ function Menu({ path, shut }: { path: string; shut: () => void }) {
           ))}
         </div>
         <ul className="tree">
-          {GROUPS.map((g) => (
+          {cat.groups.map((g) => (
             <li key={g.k}>
               <Link href={`/market/?g=${g.k}`} onClick={shut}>
                 <img src={own(cfg, `dept.${g.k}`) ?? asset(`img/c/${g.k}-s.webp`)} width={420} height={560} alt="" loading="lazy" decoding="async" />
@@ -102,7 +105,7 @@ function Menu({ path, shut }: { path: string; shut: () => void }) {
 }
 
 function Header({ path }: { path: string }) {
-  const { acct, notes, home, fav } = useMall();
+  const { acct, cat, notes, home, fav } = useMall();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
   useEffect(() => {
@@ -144,7 +147,7 @@ function Header({ path }: { path: string }) {
         </div>
       </header>
       <nav className="nav" aria-label="أقسام المول">
-        {NAV.map(([h, t]) => (
+        {navOf(cat.off).map(([h, t]) => (
           <Link key={h} href={h} aria-current={path === h ? 'page' : undefined}>
             {t}
           </Link>
@@ -191,20 +194,22 @@ function Dock({ path }: { path: string }) {
 
 /** شريط خبر فوگ الموقع، ينكتب من اللوحة. وإذا المول وقّف الطلبات فهذا أهم */
 function Strip() {
-  const { cfg } = useMall();
+  const { cat, cfg, mode } = useMall();
   if (cfg.stop.on)
     return (
       <p className="strip" data-stop="" role="status">
         ما نستلم طلبات هسه{cfg.stop.t ? `: ${cfg.stop.t}` : '، سلتك تبقى محفوظة'}
       </p>
     );
+  /* القاعدة ما ردت وماكو نسخة محفوظة */
+  if (mode === 'off' && cat.shops[0]?.local) return <p className="strip">ما وصلنا للمحلات. هاي بضاعة نموذج، ونحاول من جديد.</p>;
   if (!cfg.strip.on) return null;
   const to = hrefOf(cfg.strip.go);
   return <p className="strip">{!to ? cfg.strip.t : to.endsWith('.html') ? <a href={asset(to)}>{cfg.strip.t}</a> : <Link href={to}>{cfg.strip.t}</Link>}</p>;
 }
 
 function Footer() {
-  const { cfg } = useMall();
+  const { cat, cfg } = useMall();
   const c = cfg.contact;
   const links: [string, string][] = [];
   if (c.phone) links.push([`tel:${c.phone}`, showPhone(c.phone)]);
@@ -219,7 +224,7 @@ function Footer() {
         <h2>تسوّق</h2>
         <Link href="/market/">السوق</Link>
         <Link href="/stores/">المحلات</Link>
-        <Link href="/market/?off=1">العروض</Link>
+        {cat.off ? <Link href="/market/?off=1">العروض</Link> : null}
       </nav>
       <nav aria-label="جهّز مشروعك">
         <h2>جهّز مشروعك</h2>

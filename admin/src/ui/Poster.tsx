@@ -7,6 +7,7 @@ import { asset, fmt } from '@/lib/base';
 import { scan } from '@/lib/qr';
 import { fail, toast, useAct } from '~/lib/app';
 import { save, type Product } from '~/lib/data';
+import { rpc } from '~/lib/db';
 import { Btn, copy, Sheet } from './kit';
 import { Icon } from './Icon';
 
@@ -84,6 +85,8 @@ async function poster(name: string, area: string, url: string): Promise<Blob> {
   g.fillText(short(url), W / 2, H - 150);
   return new Promise((y, no) => cv.toBlob((b) => (b ? y(b) : no(new Error('png'))), 'image/png'));
 }
+/** تتأشر بقائمة أول يوم. إذا النت انقطع، الطباعة ما توگف */
+const did = (): void => void rpc('did', { k: 'poster' }).catch(() => undefined);
 function PosterSheet({ s, onClose }: { s: { id: string; name: string; area: string }; onClose: () => void }) {
   const [b, setB] = useState<{ b: Blob; u: string } | null>(null);
   const [busy, run] = useAct();
@@ -112,10 +115,10 @@ function PosterSheet({ s, onClose }: { s: { id: string; name: string; area: stri
       onClose={onClose}
       foot={
         <>
-          <Btn y disabled={!b} onClick={() => window.print()}>
+          <Btn y disabled={!b} onClick={() => { did(); window.print(); }}>
             اطبعها
           </Btn>
-          <Btn className="ghost" i="save" disabled={!b} onClick={() => save(`${s.name}.png`, b!.b)}>
+          <Btn className="ghost" i="save" disabled={!b} onClick={() => { did(); save(`${s.name}.png`, b!.b); }}>
             نزّلها صورة
           </Btn>
           {can ? (
@@ -124,6 +127,7 @@ function PosterSheet({ s, onClose }: { s: { id: string; name: string; area: stri
               busy={busy}
               onClick={() =>
                 void run(async () => {
+                  did();
                   await navigator.share({ files: [file!] }).catch((e: unknown) => {
                     if ((e as Error).name !== 'AbortError') throw e;
                   });

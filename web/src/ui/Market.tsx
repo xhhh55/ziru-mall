@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { cnt, fmt } from '@/lib/base';
 import { DEPTS, groupOf, GROUPS, inSpace, isDept, isSpace, SPACES } from '@/lib/catalog';
 import { SECTORS } from '@/lib/config';
-import { useMall } from '@/lib/engine';
+import { ask, useMall } from '@/lib/engine';
 import { count, facets, filter, link, NONE, read, sort, SORTS, sorts, type Filt } from '@/lib/filter';
 import { find } from '@/lib/find';
 import type { Offer, SpaceKey } from '@/lib/types';
@@ -17,7 +17,8 @@ import { Seek } from './Search';
 const PAGE = 24;
 
 export function Market() {
-  const { cat, cfg } = useMall();
+  const { cat, cfg, mode } = useMall();
+  const wait = mode === 'wait' && !cat.items.length;
   const q = useSearchParams();
   const router = useRouter();
   const word = (q.get('q') ?? '').slice(0, 120);
@@ -63,7 +64,9 @@ export function Market() {
   const on = count(f);
   /* أماكن القطاع المختار، وإذا المكان مفتوح فأماكن قطاعه */
   const sec = SECTORS.find((x) => x.k === f.sec) ?? (space ? SECTORS.find((x) => x.l.includes(space)) : undefined);
-  const places: SpaceKey[] = [...(sec ? sec.l : SECTORS.flatMap((x) => x.l)), 'structure'];
+  const places = ([...(sec ? sec.l : SECTORS.flatMap((x) => x.l)), 'structure'] as SpaceKey[]).filter((k) => k === space || cat.spaces.has(k));
+  /* فروع القسم اللي بيها بضاعة، والمفتوح يبقى مبين حتى لو فارغ */
+  const subs = group ? group.l.filter((k) => k === dept || cat.groups.some((g) => g.l.includes(k))) : [];
   const title = word ? `نتائج «${word}»` : space ? SPACES[space].n : dept ? DEPTS[dept] : group ? group.n : f.off ? 'العروض' : f.sec ? cfg.sectors[f.sec].n : 'السوق';
   const blank = !word && !space && !dept && !group;
   const total = cnt(list.length, 'مادة وحدة', 'مادتين', 'مواد', 'مادة');
@@ -97,7 +100,7 @@ export function Market() {
       {blank && !on ? <Board /> : null}
       <div className="bar">
         {group && !word
-          ? pills([[`/market/?g=${group.k}`, 'الكل', !dept], ...group.l.map((k): [string, string, boolean] => [`/market/?d=${k}`, DEPTS[k], dept === k])], group.n)
+          ? pills([[`/market/?g=${group.k}`, 'الكل', !dept], ...subs.map((k): [string, string, boolean] => [`/market/?d=${k}`, DEPTS[k], dept === k])], group.n)
           : space || blank
             ? pills(
                 places.map((k) => [space === k ? '/market/' : `/market/?s=${k}`, SPACES[k].n, space === k]),
@@ -116,7 +119,7 @@ export function Market() {
               فلترة
               {on ? <b>{on}</b> : null}
             </button>
-            <p aria-live="polite">{total}</p>
+            <p aria-live="polite">{wait ? 'لحظة…' : total}</p>
             <label>
               <span className="vh">الترتيب</span>
               <select value={f.sort} onChange={(e) => set({ sort: e.target.value })}>
@@ -129,20 +132,31 @@ export function Market() {
             </label>
           </div>
           <Active c={c} f={f} set={set} />
-          {list.length ? (
-            <Grid l={list.slice(0, n)} eager={4} />
+          {list.length || wait ? (
+            <Grid l={list.slice(0, n)} eager={4} wait={9} />
           ) : (
             <div className="none">
-              <p>{on ? 'ماكو مادة تنطبق عليها كل هاي الشروط.' : 'ما لكينا شي بهذا الوصف. جرّب كلمة ثانية أو افتح قسم.'}</p>
+              <p>
+                {on
+                  ? 'ماكو مادة تنطبق عليها كل هاي الشروط.'
+                  : word
+                    ? 'ما لكينا شي بهذا الوصف. جرّب كلمة ثانية، أو اطلبها والمحلات تسعّرها.'
+                    : `ماكو بضاعة بـ${title} هسه. اكتب شنو تحتاج، والمحلات تسعّره.`}
+              </p>
               {on ? (
                 <button type="button" className="btn y" onClick={() => set({ ...NONE, sort: f.sort })}>
                   شيل الفلاتر
                 </button>
               ) : (
-                <button type="button" className="btn" onClick={() => router.push('/market/')}>
-                  <Icon n="grid" />
-                  كل الأقسام
-                </button>
+                <div className="prow">
+                  <Link className="btn y" href="/quote/?new=1" onClick={() => ask({ ...(space ? { space } : {}), lines: word ? [{ n: word.slice(0, 70), q: 1, u: 'قطعة' }] : [] })}>
+                    اطلب تسعيرة
+                  </Link>
+                  <button type="button" className="btn" onClick={() => router.push('/market/')}>
+                    <Icon n="grid" />
+                    كل الأقسام
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -166,7 +180,7 @@ export function Market() {
           <Filters c={c} f={f} set={set} />
         </Sheet>
       ) : null}
-      {blank ? null : (
+      {blank || cat.groups.filter((g) => g.k !== group?.k).length < 1 ? null : (
         <section className="rest" aria-labelledby="rs">
           <h2 id="rs">باقي الأقسام</h2>
           <Board now={group?.k} />

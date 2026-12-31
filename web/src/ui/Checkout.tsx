@@ -27,7 +27,7 @@ const WHY: Record<string, string> = {
 type K = 'name' | 'phone' | 'area' | 'mark' | 'sec';
 
 export function Checkout() {
-  const { acct, cfg } = useMall();
+  const { acct, cat, cfg, home, mode } = useMall();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [f, setF] = useState({ name: '', phone: '', area: '', mark: '', floor: FLOORS[0]!, day: 0, slot: '' as '' | 'am' | 'pm' | 'ev' });
@@ -46,7 +46,7 @@ export function Checkout() {
   /* إذا جاي من صفحة قطاع، أو كل سلته من قطاع واحد، ينختار وحده */
   useEffect(() => {
     const was = store.get('zm_sector');
-    if (isSector(was)) return setSec(was);
+    if (isSector(was)) return setSec((v) => v || was);
     const only = new Set(
       byShop().flatMap((b) =>
         b.l
@@ -55,9 +55,10 @@ export function Checkout() {
           .flat(),
       ),
     );
-    if (only.size === 1) setSec([...only][0]!);
-  }, []);
+    if (only.size === 1) setSec((v) => v || [...only][0]!);
+  }, [cat]);
   const g = byShop();
+  if (!g.length && !sent && mode === 'wait' && home.spaces.length) return <p className="load">تنفتح السلة…</p>;
   if (!g.length && !sent) return <Empty title="سلتك فارغة" text="اختار بضاعتك أول، وارجع كمّل طلبك." />;
   const picked = g.filter((b) => !skip.has(b.shop.id));
   const sub = picked.reduce((a, b) => a + b.sub, 0);

@@ -21,7 +21,7 @@ export interface Me {
   perms: Perm[];
   shop?: { id: string; name: string; live: boolean };
   /** عدّادات: شكو ينتظر */
-  n: Partial<Record<'new' | 'open' | 'late' | 'wait' | 'issue' | 'today' | 'sales' | 'low' | 'hidden' | 'products' | 'shops' | 'demo' | 'joins' | 'tickets' | 'todo' | 'out' | 'held' | 'quotes', number>>;
+  n: Partial<Record<'new' | 'open' | 'late' | 'wait' | 'issue' | 'today' | 'sales' | 'low' | 'hidden' | 'products' | 'shops' | 'demo' | 'joins' | 'tickets' | 'todo' | 'out' | 'held' | 'quotes' | 'drill', number>>;
 }
 export interface Note {
   id: number;
@@ -165,9 +165,9 @@ function listen(): void {
   ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, ({ new: n }) => {
     const x = n as Note;
     /* جداول التسعيرات مقفولة عن البث، فالإشعار هو اللي يخبر */
-    beat('notes', ...(x.kind === 'quote' ? (['quotes'] as const) : []));
+    beat('notes', ...(x.kind === 'quote' ? (['quotes'] as const) : x.kind === 'drill' ? (['orders'] as const) : []));
     toast(x.title);
-    if (['order', 'drive', 'ticket', 'cancel', 'quote'].includes(x.kind)) ding();
+    if (['order', 'drive', 'ticket', 'cancel', 'quote', 'drill'].includes(x.kind)) ding();
   });
   const all = (): void => {
     if (!document.hidden && S.st === 'in') beat('orders', 'quotes', 'tickets', 'notes');

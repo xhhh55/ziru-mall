@@ -9,7 +9,7 @@ import { SECTORS, type SectorKey } from '@/lib/config';
 import { addresses, addrLine, ask, askQuote, byShop, cleanAddr, closeQuote, FLOORS, lastCust, loadQuotes, quotePhotos, takeOffers, toast, useMall } from '@/lib/engine';
 import { find } from '@/lib/find';
 import { hasKit, kit, span } from '@/lib/kits';
-import { cheapest, choose, draft, DUES, lowOf, MAX_LINES, MAX_PICS, openOffers, split, sumOf, titleOf, UNITS, type Draft, type Pick_, type QLine, type QOffer, type Quote } from '@/lib/quotes';
+import { asLine, cheapest, choose, draft, DUES, lowOf, MAX_LINES, MAX_PICS, openOffers, split, sumOf, titleOf, UNITS, type Draft, type Pick_, type QLine, type QOffer, type Quote } from '@/lib/quotes';
 import type { SpaceKey } from '@/lib/types';
 import { AREAS } from './Auth';
 import { Back, Empty, Price, Sheet } from './bits';
@@ -201,7 +201,7 @@ function Ask({ many }: { many: boolean }) {
   };
   const suggest = (): void => {
     const k = kit(cat, d.space as SpaceKey, d.size ?? span(d.space as SpaceKey)[0]);
-    put([...k.base, ...k.pieces].map((r) => ({ n: r.x.n, q: r.q, u: r.x.u, d: r.x.d, i: r.x.id })));
+    put([...k.base, ...k.pieces].map((r) => asLine(r.x, r.q)));
   };
   const say = (k: string) =>
     err?.k === k ? (
@@ -305,7 +305,7 @@ function Ask({ many }: { many: boolean }) {
             {basket.length || (d.space && hasKit(d.space)) ? (
               <div className="chips">
                 {basket.length ? (
-                  <button type="button" onClick={() => put(basket.map(({ x, q }) => ({ n: x.n, q, u: x.u, d: x.d, i: x.id })))}>
+                  <button type="button" onClick={() => put(basket.map(({ x, q }) => asLine(x, q)))}>
                     <Icon n="cart" />
                     حط اللي بالسلة
                   </button>

@@ -6,12 +6,14 @@ import { HOUSE_ADS } from './ads';
 import { arr, num, obj, store, str, uid } from './base';
 import { build, cleanShop, guessSpace, isDept, isSpace, SPACES, type Catalog } from './catalog';
 import { cleanConfig, hrefOf, isSector, type Config, type SectorKey } from './config';
+import { MEDIA, pull } from './api';
 import type { Live } from './live';
+import { poll } from './poll';
 import { cleanQuote, draft, split, type Draft, type Pick_, type Quote } from './quotes';
 import type { Account, Ad, Address, Customer, Home, Notice, Offer, Order, OrderLine, Shop, Space, SpaceKey, Status, Ticket, Topic } from './types';
 
 interface State {
-  /** wait: قبل ما نتصل. on: متصل. off: بلا اتصال وتشتغل بالبضاعة المحفوظة */
+  /** wait: قبل ما توصل البضاعة. on: متصل. off: بلا اتصال، بالبضاعة المحفوظة أو بمحلات النموذج إذا ماكو */
   mode: 'wait' | 'on' | 'off';
   cat: Catalog;
   /** اللي تتحكم بيه اللوحة: ترتيب الرئيسية، الصور، التواصل، وإيقاف الطلبات */
@@ -29,7 +31,8 @@ interface State {
 }
 
 const H0 = (): Home => ({ name: 'سلتي', wall: 'brick', spaces: [] });
-const cat0 = build([], false);
+/* الصفحة تبدي بلا محلات: ما نعرض محل قبل ما نتأكد إنه موجود */
+const cat0 = build([], true);
 const cfg0 = cleanConfig({});
 const blank = (): State => ({ mode: 'wait', cat: cat0, cfg: cfg0, ads: HOUSE_ADS, home: H0(), fav: new Set(), acct: null, guest: false, orders: {}, my: [], notes: [], tickets: [], quotes: [] });
 const S = blank();
@@ -723,6 +726,8 @@ function cleanAd(v: unknown, media: string): Ad | null {
 
 /* ---------- التشغيل ---------- */
 let begun = false;
+/** وصلت بضاعة حقيقية: من القاعدة أو من آخر نسخة محفوظة */
+let has = false;
 let openLive!: (l: Live) => void;
 let failLive!: (e: unknown) => void;
 const ready = new Promise<Live>((y, n) => {
@@ -742,6 +747,13 @@ function site(v: unknown, media: string, list: Shop[]): void {
     .filter((a): a is Ad => !!a);
   /* إعلانات المحلات من اللوحة أول، وبعدها إعلانات المول */
   S.ads = [...mine, ...house].slice(0, 10);
+}
+
+/** القاعدة ما ردت. إذا ماكو نسخة محفوظة تبين محلات النموذج، والشريط يگول هذا الشي */
+function lost(): void {
+  S.mode = 'off';
+  if (!has) S.cat = build([], false);
+  emit();
 }
 
 /** ينادى مرة وحدة من أول صفحة تفتح */
@@ -767,17 +779,16 @@ export function start(): void {
   }
   S.guest = !!store.get('zm_in');
   S.acct = localAccount();
+  goods();
   emit();
   void connect().catch((e: unknown) => {
     console.warn(e);
-    S.mode = 'off';
     failLive(e);
-    emit();
+    lost();
   });
 }
-async function connect(): Promise<void> {
-  const { Live, MEDIA, poll } = await import('./live');
-  const old = obj(store.get('tsh_cat'));
+/** البضاعة: آخر نسخة محفوظة تنعرض فوراً، والخادم يرسل من جديد بس إذا تغيّر شي */
+function goods(): void {
   let v = 0;
   const take = (r: Record<string, unknown>): void => {
     site(
@@ -788,26 +799,13 @@ async function connect(): Promise<void> {
         .filter((s): s is Shop => !!s),
     );
     v = num(r.v, 0, 1e15);
+    has = true;
   };
-  /* آخر نسخة محفوظة تنعرض فوراً، والخادم يرسل من جديد بس إذا تغيّر شي */
-  if (old.v && Array.isArray(old.shops)) {
-    take(old);
-    emit();
-  }
-  live = await Live.open();
-  openLive(live);
-  if (live.me) {
-    S.acct = null;
-    enter(live);
-  }
-  emit();
-  const l = live;
+  const old = obj(store.get('tsh_cat'));
+  if (old.v && Array.isArray(old.shops)) take(old);
   poll(async () => {
-    const r = await l.catalog(v).catch((e: unknown) => {
-      if (S.mode === 'wait') {
-        S.mode = 'off';
-        emit();
-      }
+    const r = await pull(v).catch((e: unknown) => {
+      if (S.mode === 'wait') lost();
       throw e;
     });
     if (r.shops) {
@@ -819,6 +817,16 @@ async function connect(): Promise<void> {
       emit();
     }
   }, 60_000);
+}
+async function connect(): Promise<void> {
+  const { Live } = await import('./live');
+  live = await Live.open();
+  openLive(live);
+  if (live.me) {
+    S.acct = null;
+    enter(live);
+  }
+  emit();
   const wait = (): boolean => S.quotes.some((q) => q.status === 'open');
   const open = (): boolean => S.my.some((i) => S.orders[i] && !S.orders[i].local && !['done', 'cancel'].includes(S.orders[i].status));
   let first = true;

@@ -491,7 +491,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{outline:2.5px solid var(--
 /* الواجهة تملي المربع مهما طال، وأسفلها على الشارع */
 
 /* شريط الأقسام */
-.board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:var(--gap);padding-inline:var(--pad)}
+.board{display:grid;grid-template-columns:repeat(var(--n,9),minmax(0,1fr));gap:var(--gap);padding-inline:var(--pad)}
 .board a{position:relative;display:block;aspect-ratio:3/4.1;padding:12px 14px;overflow:hidden;background:var(--s);text-decoration:none}
 .board img{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;object-position:50% 100%;transition:transform 1.1s var(--ease)}
 .board b{position:relative;display:block;font-size:19px;font-weight:600;line-height:1.25}
@@ -1304,7 +1304,6 @@ body:has(.menu) .strip{display:none}
 .kit .bill h3{margin-block-end:12px;font-size:24px}
 .kit .bill li>.x{color:var(--m)}
 .kit .bill li>.step{grid-template-columns:48px 60px 48px;gap:0}
-.nbr .street:not(:has(.front:nth-child(5))) .front{flex-grow:1}
 .kit .bill [data-off] .step{visibility:hidden}
 .kit .bill small{line-height:1.35}
 .kit .area{gap:14px;font-size:var(--tx)}
@@ -1542,3 +1541,51 @@ html[data-door]::view-transition-new(root){transform-origin:50% 40%;animation:do
   .stb .line{flex:none;margin-inline:calc(var(--pad)*-1);padding-inline:var(--pad)}
   .stt .prow .btn{flex:1 1 auto}
 }
+
+/* المول أول ما يفتح: محلات قليلة، والصفوف تبقى مليانة */
+.street[data-few]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);overflow:visible;padding-inline:var(--pad);background:none}
+.onest{display:grid;grid-template-columns:minmax(240px,24vw) minmax(0,1fr);gap:var(--gap);padding:0 var(--pad) var(--s5)}
+.onest .cards{grid-template-columns:repeat(3,minmax(0,1fr));padding:0}
+.onest header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block-end:18px}
+.onest .shl{padding:0}
+.depts [data-s=f]{grid-column:1/-1}
+.depts [data-s=f] img{object-position:12% 60%}
+.board[data-few] a{aspect-ratio:auto;block-size:clamp(150px,14vw,220px)}
+.board[data-few] img{object-position:20% 70%}
+.lead1[data-few]{grid-area:auto/span 1}
+.lead1[data-few="2"]{grid-area:auto/span 2}
+.lead1[data-few="1"]{grid-area:auto/span 3}
+.lead1[data-few="3"] h3{font-size:clamp(26px,2.1vw,36px)}
+/* صنف ما عند أي محل هسه: اسمه وكميته، وسعره بالتسعيرة */
+.rlist li.q{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:14px;padding:7px 10px}
+.rlist li.q>small,.kit .bill li>small.price{color:var(--m)}
+.due ul li>b{flex:1;font-weight:500}
+/* مكان محجوز لحد ما توصل البضاعة */
+.front.ghost{background:#dedad1}
+.front.ghost:nth-child(2n){background:#e5e1d9}
+.wallst>.ghost{background:var(--s)}
+.card.ghost{align-content:start;gap:10px}
+.card.ghost>i{display:block;block-size:16px;inline-size:62%;background:var(--s)}
+.card.ghost>i:first-child{block-size:auto;inline-size:100%;aspect-ratio:4/5}
+.card.ghost>i:last-child{inline-size:38%}
+[aria-busy=true] :is(.rlist li,.price){visibility:hidden}
+@media (min-width:901px){
+  .street[data-fit] .front{flex:1 1 0}
+}
+@media (max-width:1180px){
+  .onest .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .onest .cards>:nth-child(n+5){display:none}
+  .board[data-few] li{flex:1 0 200px}
+}
+@media (min-width:901px) and (max-width:1180px){
+  .lead1[data-few]{grid-area:auto/1/auto/-1;aspect-ratio:2.6}
+}
+@media (max-width:900px){
+  .street[data-few]{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 8px}
+  .onest{grid-template-columns:minmax(0,1fr);gap:14px}
+  .onest>.front{aspect-ratio:1/1.1}
+  .onest>.front img{block-size:100%;object-position:50% 40%}
+  .lead1[data-few]{grid-area:auto/span 2}
+}
+.onest h2{font-size:clamp(24px,2.2vw,34px)}
+.onest h2 a{text-decoration:none}

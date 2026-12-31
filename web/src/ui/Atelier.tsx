@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { from, SETS, type Bit } from '@/lib/board';
 import { arr, fmt, num, obj, store, str, uid } from '@/lib/base';
-import { dims, GROUPS, photo, texture, thumb, uniq } from '@/lib/catalog';
+import { dims, photo, texture, thumb, uniq, type Group } from '@/lib/catalog';
 import { add, toast, useMall } from '@/lib/engine';
 import { ROOMS } from '@/lib/rooms';
 import type { Offer } from '@/lib/types';
@@ -67,15 +67,13 @@ export function Moodboard() {
     if (ready) store.set('zm_board', bits);
   }, [bits, ready]);
 
+  /** قطعة تنحط على اللوحة: إلها صورة مقصوصة */
+  const fits = (g: Group): Offer[] => cat.items.filter((x) => g.l.includes(x.d) && x.im && !x.ph && !['tiles', 'marble', 'paint', 'clad', 'plaster', 'insul'].includes(x.d));
+  const tabs = cat.groups.filter((g) => ['home', 'water', 'power', 'open', 'yard', 'pro'].includes(g.k) && (!cat.items.length || fits(g).length));
   const goods = useMemo<Offer[]>(() => {
-    const g = GROUPS.find((x) => x.k === tab);
-    return g
-      ? uniq(
-          cat,
-          cat.items.filter((x) => g.l.includes(x.d) && x.im && !x.ph && !['tiles', 'marble', 'paint', 'clad', 'plaster', 'insul'].includes(x.d)),
-        ).slice(0, 40)
-      : [];
-  }, [cat, tab]);
+    const g = cat.groups.find((x) => x.k === tab);
+    return g ? uniq(cat, fits(g)).slice(0, 40) : [];
+  }, [cat, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (k: Bit['k'], im: string): void => {
     if (bits.length >= 40) return toast('اللوحة امتلت، شيل قطعة أول');
     const b: Bit = { id: uid('b'), k, im, x: 0.36 + ((bits.length * 7) % 5) * 0.03, y: 0.14 + ((bits.length * 3) % 5) * 0.03, w: k === 'mat' ? 0.24 : 0.22 };
@@ -253,7 +251,7 @@ export function Moodboard() {
             <button type="button" role="tab" aria-selected={tab === 'mat'} onClick={() => setTab('mat')}>
               الخامات
             </button>
-            {GROUPS.filter((g) => ['home', 'water', 'power', 'open', 'yard', 'pro'].includes(g.k)).map((g) => (
+            {tabs.map((g) => (
               <button type="button" key={g.k} role="tab" aria-selected={tab === g.k} onClick={() => setTab(g.k)}>
                 {g.n}
               </button>

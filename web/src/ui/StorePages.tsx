@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { asset, cnt, still } from '@/lib/base';
-import { DEPTS, GROUPS, look, shopKind } from '@/lib/catalog';
+import { DEPTS, look, shopKind } from '@/lib/catalog';
 import { arrived } from '@/lib/door';
 import { ask, useMall } from '@/lib/engine';
 import { norm } from '@/lib/find';
@@ -13,7 +13,7 @@ import type { DeptKey, Offer, Shop } from '@/lib/types';
 import { Back, Empty, Grid, useNow } from './bits';
 import { Icon } from './Icon';
 import { Shelf } from './Shelf';
-import { Front } from './Stores';
+import { Front, Fronts, Ghosts } from './Stores';
 import { ShopRate } from './Trust';
 
 const PAGE = 24;
@@ -26,44 +26,99 @@ const ShopLine = ({ s }: { s: Shop }) => (
   </p>
 );
 
-export function Stores() {
+/** المول بيه محلات قليلة: كل محل صف كامل، واجهته وبضاعته يمها */
+function Row1({ s, eager }: { s: Shop; eager?: boolean }) {
   const { cat } = useMall();
+  const l = cat.items.filter((x) => x.shop.id === s.id).slice(0, 6);
+  return (
+    <section className="onest" aria-label={s.name}>
+      <Front s={s} eager={eager} />
+      <div>
+        <header>
+          <div>
+            <h2>
+              <Link href={`/store/?id=${s.id}`}>{s.name}</Link>
+            </h2>
+            <ShopLine s={s} />
+          </div>
+          <Link className="btn k" href={`/store/?id=${s.id}`}>
+            افتح المحل
+          </Link>
+        </header>
+        <Grid l={l} eager={eager ? 3 : 0} />
+      </div>
+    </section>
+  );
+}
+
+export function Stores() {
+  const { cat, mode } = useMall();
   const [g, setG] = useState('');
   const [z, setZ] = useState<Side | ''>('');
-  const set = GROUPS.find((x) => x.k === g);
-  const list = cat.shops.filter((s) => (!set || s.items.filter((x) => set.l.includes(x.d)).length >= Math.min(3, s.items.length)) && (!z || side(s.area) === z));
+  const sells = (s: Shop, l: DeptKey[]): boolean => s.items.length > 0 && s.items.filter((x) => l.includes(x.d)).length >= Math.min(3, s.items.length);
+  /* الفلتر اللي ما يفرق شي ما ينعرض */
+  const groups = cat.groups.filter((x) => cat.shops.some((s) => sells(s, x.l)));
+  const sides = (['r', 'k'] as const).filter((k) => cat.shops.some((s) => side(s.area) === k));
+  const set = groups.find((x) => x.k === g);
+  const list = cat.shops.filter((s) => (!set || sells(s, set.l)) && (!z || side(s.area) === z));
+  const wait = mode === 'wait' && !cat.shops.length;
   return (
     <div className="allst">
       <header className="hd">
         <h1>
-          المحلات <small>{cnt(cat.shops.length, 'محل واحد', 'محلين', 'محلات', 'محل')}</small>
+          المحلات {cat.shops.length ? <small>{cnt(cat.shops.length, 'محل واحد', 'محلين', 'محلات', 'محل')}</small> : null}
         </h1>
       </header>
-      <div className="line" role="group" aria-label="وين">
-        {(['r', 'k'] as const).map((k) => (
-          <button type="button" key={k} aria-pressed={z === k} onClick={() => setZ(z === k ? '' : k)}>
-            {SIDES[k]}
+      {sides.length > 1 && cat.shops.length > 3 ? (
+        <div className="line" role="group" aria-label="وين">
+          {sides.map((k) => (
+            <button type="button" key={k} aria-pressed={z === k} onClick={() => setZ(z === k ? '' : k)}>
+              {SIDES[k]}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {groups.length > 1 && cat.shops.length > 3 ? (
+        <div className="line" role="group" aria-label="شنو يبيع">
+          <button type="button" aria-pressed={!g} onClick={() => setG('')}>
+            الكل
           </button>
-        ))}
-      </div>
-      <div className="line" role="group" aria-label="شنو يبيع">
-        <button type="button" aria-pressed={!g} onClick={() => setG('')}>
-          الكل
-        </button>
-        {GROUPS.map((x) => (
-          <button type="button" key={x.k} aria-pressed={g === x.k} onClick={() => setG(x.k)}>
-            {x.n}
+          {groups.map((x) => (
+            <button type="button" key={x.k} aria-pressed={g === x.k} onClick={() => setG(x.k)}>
+              {x.n}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {cat.shops.length && cat.shops.length < 4 ? (
+        cat.shops.map((s, i) => <Row1 key={s.id} s={s} eager={!i} />)
+      ) : (
+        <div className="wallst">
+          {wait ? <Ghosts n={8} /> : null}
+          {list.map((s, i) => (
+            <div key={s.id}>
+              <Front s={s} eager={i < 4} />
+              <ShopLine s={s} />
+            </div>
+          ))}
+        </div>
+      )}
+      {!wait && !cat.shops.length ? (
+        <div className="none pad">
+          <p>ماكو محل مفتوح هسه.</p>
+          <Link className="btn" href="/quote/?new=1">
+            اطلب تسعيرة
+          </Link>
+        </div>
+      ) : null}
+      {!wait && cat.shops.length > 3 && !list.length ? (
+        <div className="none pad">
+          <p>ماكو محل بهذا الاختيار.</p>
+          <button type="button" className="btn" onClick={() => { setG(''); setZ(''); }}>
+            كل المحلات
           </button>
-        ))}
-      </div>
-      <div className="wallst">
-        {list.map((s, i) => (
-          <div key={s.id}>
-            <Front s={s} eager={i < 4} />
-            <ShopLine s={s} />
-          </div>
-        ))}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -201,11 +256,7 @@ export function Store() {
           <header className="hd">
             <h2 id="nr">جيرانه بالشارع</h2>
           </header>
-          <div className="street">
-            {near.map((x) => (
-              <Front key={x.id} s={x} />
-            ))}
-          </div>
+          <Fronts l={near} />
         </section>
       ) : null}
     </div>

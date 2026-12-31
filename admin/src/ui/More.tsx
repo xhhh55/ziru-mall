@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { fmt, showPhone, when } from '@/lib/base';
 import { can, leave, PERMS, readAll, setSound, soundOn, useAct, useApp, useLate, useLoad, useMe, ding, type Note, type Perm, type Role } from '~/lib/app';
-import { ago, bday, excel, save, wa } from '~/lib/data';
+import { ago, bday, DRILL, excel, save, wa } from '~/lib/data';
 import { accounts, db, must, Oops, rpc } from '~/lib/db';
 import { ask, askText, Btn, Empty, Field, Head, Money, Pager, Seek, Seg, Sheet, Switch, Wait } from './kit';
 import { login, Secret } from './Login';
@@ -385,6 +385,7 @@ const ACT: Record<string, string> = {
   'product.link': 'ربط مادة بمحلات',
   'product.move': 'نقل مواد لمحل',
   'product.drop': 'حذف مواد',
+  'drill.done': 'خلّص طلب تجربة',
   'order.ok': 'قبل طلب',
   'order.prep': 'بدأ تجهيز',
   'order.ship': 'طلّع طلب',
@@ -417,7 +418,7 @@ export function Log() {
   return (
     <>
       <Head t="السجل" say="منو سوى شنو ومتى. ما ينمسح ولا يتعدل، ويبقى سنة.">
-        <Btn className="ghost" i="save" busy={busy} onClick={() => void run(async () => save(`ziru-backup-${bday()}.json`, new Blob([JSON.stringify(await rpc('export_all'))], { type: 'application/json' })), 'نزلت نسخة كاملة')}>
+        <Btn className="ghost" i="save" busy={busy} onClick={() => void run(async () => { save(`ziru-backup-${bday()}.json`, new Blob([JSON.stringify(await rpc('export_all'))], { type: 'application/json' })); await rpc('did', { k: 'backup' }).catch(() => undefined); }, 'نزلت نسخة كاملة')}>
           نسخة احتياطية
         </Btn>
       </Head>
@@ -465,6 +466,7 @@ export function Log() {
 const to = (n: Note, role: Role): string => {
   if (role === 'driver') return '/';
   if (['order', 'status', 'cancel', 'drive'].includes(n.kind)) return `/orders/?id=${n.ref}`;
+  if (n.kind === 'drill') return n.ref === DRILL ? `/orders/?id=${DRILL}` : '/';
   if (n.kind === 'quote') return `/quotes/?id=${n.ref}`;
   if (n.kind === 'ticket') return `/support/?id=${n.ref}`;
   if (n.kind === 'join') return '/shops/';
@@ -567,6 +569,7 @@ export function Mine() {
               });
               const { error } = await db().auth.updateUser({ password: a });
               if (error) throw error.code === 'same_password' ? new Oops('هاي نفس القديمة') : new Error('password');
+              await rpc('did', { k: 'pass' }).catch(() => undefined);
               await db().auth.signOut({ scope: 'others' });
               setOld('');
               setA('');

@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import raw from '@/data/build.json';
-import { asset, fmt, qty, still } from '@/lib/base';
-import { add, toast, useMall } from '@/lib/engine';
+import { asset, fmt, nItems, qty, still } from '@/lib/base';
+import { kind, sold } from '@/lib/catalog';
+import { add, ask, toast, useMall } from '@/lib/engine';
+import { asLine } from '@/lib/quotes';
 import type { Offer } from '@/lib/types';
 import { Icon } from './Icon';
 
@@ -50,7 +52,7 @@ export function Film() {
       raw.map((s, k) => {
         const end = raw[k + 1]?.t ?? END;
         const l = (s.l as [string, string, number][]).flatMap(([id, im, q], i, all): Line[] => {
-          const x = cat.byId.get(id) ?? cat.items.find((y) => y.im === im);
+          const x = cat.byId.get(id) ?? kind(cat, im);
           return x ? [{ x, q, t: s.t + ((end - s.t) * (i + 0.35)) / all.length }] : [];
         });
         return { ...s, l };
@@ -58,6 +60,8 @@ export function Film() {
     [cat],
   );
   const all = stages.flatMap((s) => s.l);
+  /* مواد بعدها ما عند أي محل: القائمة تبقى كاملة بكمياتها، والسعر يجي من المحلات */
+  const full = all.every((l) => sold(l.x));
   const got = all.filter((l) => l.t <= t);
   const sum = got.reduce((a, l) => a + Math.round(l.x.p * l.q), 0);
   const now = stages.reduce((a, s, i) => (s.t <= t ? i : a), 0);
@@ -189,14 +193,14 @@ export function Film() {
           ) : (
             <p className="big3" aria-hidden="true">
               <b key={now}>{stages[now]?.n}</b>
-              <span>{fmt(sum)} د.ع لحد هسه</span>
+              {full ? <span>{fmt(sum)} د.ع لحد هسه</span> : null}
             </p>
           )}
         </div>
         <div className="due">
           <header>
             <h2 id="fl">من هيكل لبيت</h2>
-            <p>غرفة 4×5 أمتار. كل مادة بيها من محلات المول وبسعرها.</p>
+            <p>{full ? 'غرفة 4×5 أمتار. كل مادة بيها من محلات المول وبسعرها.' : 'غرفة 4×5 أمتار، وكل مادة دخلت بيها بكميتها.'}</p>
           </header>
           <ol>
             {stages.map((s, i) => {
@@ -205,7 +209,7 @@ export function Film() {
                 <li key={s.n} data-on={i === now || undefined} data-past={i < now || undefined}>
                   <button type="button" aria-current={i === now ? 'step' : undefined} onClick={() => jump(i === stages.length - 1 ? 1 : s.t + (stages[i + 1]!.t - s.t) * 0.9)}>
                     <b>{s.n}</b>
-                    {mine.length ? <span>{fmt(mine.reduce((a, l) => a + Math.round(l.x.p * l.q), 0))}</span> : null}
+                    {full && mine.length ? <span>{fmt(mine.reduce((a, l) => a + Math.round(l.x.p * l.q), 0))}</span> : null}
                   </button>
                   {i === now && !done ? (
                     <div>
@@ -213,9 +217,9 @@ export function Film() {
                       <ul>
                         {mine.map((l) => (
                           <li key={l.x.id}>
-                            <Link href={`/product/?id=${l.x.id}`}>{l.x.n}</Link>
+                            {sold(l.x) ? <Link href={`/product/?id=${l.x.id}`}>{l.x.n}</Link> : <b>{l.x.n}</b>}
                             {l.q > 1 ? <small>{qty(l.q, l.x.u)}</small> : null}
-                            <span>{fmt(Math.round(l.x.p * l.q))}</span>
+                            {sold(l.x) ? <span>{fmt(Math.round(l.x.p * l.q))}</span> : null}
                           </li>
                         ))}
                       </ul>
@@ -227,15 +231,27 @@ export function Film() {
           </ol>
           <footer data-done={done || undefined}>
             <p>
-              <small>{done ? 'الغرفة كاملة' : 'لحد هسه'}</small>
+              <small>{!full ? 'مواد الغرفة كلها' : done ? 'الغرفة كاملة' : 'لحد هسه'}</small>
               <span>
-                <b>{fmt(sum)}</b> د.ع
+                {full ? (
+                  <>
+                    <b>{fmt(sum)}</b> د.ع
+                  </>
+                ) : (
+                  <b>{nItems(all.length)}</b>
+                )}
               </span>
             </p>
-            <button type="button" className="btn y" disabled={!done} onClick={whole}>
-              <Icon n="cart" />
-              ضيف الغرفة للسلة
-            </button>
+            {full ? (
+              <button type="button" className="btn y" disabled={!done} onClick={whole}>
+                <Icon n="cart" />
+                ضيف الغرفة للسلة
+              </button>
+            ) : (
+              <Link className="btn y" href="/quote/?new=1" onClick={() => ask({ sector: 'home', space: 'living', size: 20, lines: all.map((l) => asLine(l.x, l.q)) })}>
+                خلي المحلات تسعّرها
+              </Link>
+            )}
             <a className="btn" href={asset('studio.html')}>
               <Icon n="cam" />
               سوّيها بغرفتك

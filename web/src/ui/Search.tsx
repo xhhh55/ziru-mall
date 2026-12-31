@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { arr, asset, cnt, store } from '@/lib/base';
-import { DEPTS, groupOf, GROUPS } from '@/lib/catalog';
-import { useMall } from '@/lib/engine';
+import { DEPTS, groupOf } from '@/lib/catalog';
+import { ask, mall, useMall } from '@/lib/engine';
 import { find, TRY, type Found } from '@/lib/find';
 import { face } from '@/lib/pics';
 import { stars } from '@/lib/trust';
@@ -35,9 +35,10 @@ export function Finder() {
   const { cat, cfg } = useMall();
   const router = useRouter();
   const path = usePathname();
-  const ask = useSearchParams().has('find');
+  const now = useSearchParams().has('find');
   const [q, setQ] = useState('');
   const [old, setOld] = useState<string[]>([]);
+  const [tries, setTries] = useState<string[]>([]);
   const box = useRef<HTMLDialogElement>(null);
   const inp = useRef<HTMLInputElement>(null);
   const r = useMemo<Found | null>(() => (q.trim().length > 1 ? find(cat, q, 120) : null), [cat, q]);
@@ -45,6 +46,9 @@ export function Finder() {
     show = (word) => {
       setQ(word);
       setOld(seen());
+      /* اقتراح ما يطلع شي ما ينعرض */
+      const c = mall().cat;
+      setTries(TRY.filter((t) => !c.items.length || find(c, t, 3).items.length));
       if (!box.current?.open) box.current?.showModal();
       inp.current?.focus();
       requestAnimationFrame(() => inp.current?.select());
@@ -55,8 +59,8 @@ export function Finder() {
   }, []);
   useEffect(() => box.current?.close(), [path]);
   useEffect(() => {
-    if (ask) openFind();
-  }, [ask]);
+    if (now) openFind();
+  }, [now]);
   const shut = (): void => box.current?.close();
   /** الكلمة تنحفظ بهذا الجهاز بس، حتى يرجع لها بضغطة */
   const keep = (): void => {
@@ -138,7 +142,19 @@ export function Finder() {
                 </Link>
               </section>
             ) : (
-              <p>ما لكينا بضاعة بهذا الوصف. جرّب كلمة ثانية.</p>
+              <div className="none">
+                <p>ما لكينا بضاعة بهذا الوصف. جرّب كلمة ثانية، أو اطلبها والمحلات تسعّرها.</p>
+                <Link
+                  className="btn"
+                  href="/quote/?new=1"
+                  onClick={() => {
+                    ask({ lines: [{ n: q.trim().slice(0, 70), q: 1, u: 'قطعة' }] });
+                    shut();
+                  }}
+                >
+                  اطلب تسعيرة
+                </Link>
+              </div>
             )}
             {r.depts.length || r.shops.length ? (
               <aside>
@@ -175,11 +191,11 @@ export function Finder() {
         ) : (
           <div className="sidle">
             {old.length ? words(old, 'آخر ما دوّرت عليه') : null}
-            {words(TRY, 'اكتبها مثل ما تحچيها')}
+            {tries.length ? words(tries, 'اكتبها مثل ما تحچيها') : null}
             <section>
               <h2>الأقسام</h2>
               <nav className="chips" aria-label="الأقسام">
-                {GROUPS.map((g) => (
+                {cat.groups.map((g) => (
                   <Link key={g.k} href={`/market/?g=${g.k}`} onClick={shut}>
                     {g.n}
                   </Link>

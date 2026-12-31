@@ -1,6 +1,6 @@
 // الغرف الجاهزة: كل غرفة مصوّرة من بضاعة المحلات نفسها، ومكان كل قطعة بالصورة محسوب من المشهد
 import raw from '@/data/rooms.json';
-import type { Catalog } from './catalog';
+import { kind, sold, type Catalog } from './catalog';
 import type { SectorKey } from './config';
 import type { Offer } from './types';
 
@@ -28,14 +28,14 @@ export interface Spot {
   /** أرضية أو حايط: كميتها على مساحة الزبون */
   area: boolean;
 }
-/** كل قطعة من أرخص محل عنده منها */
-export function spots(cat: Catalog, k: string, v: View): Spot[] {
+/** كل قطعة من أرخص محل عنده منها. all: حتى اللي ما عند أي محل، حتى تنكتب بالتسعيرة */
+export function spots(cat: Catalog, k: string, v: View, every = false): Spot[] {
   const out = new Map<string, Spot>();
   const all = DOTS[k]?.w ?? DOTS[k]?.[v] ?? [];
   for (const [im, x, y] of DOTS[k]?.[v] ?? []) {
     if (out.has(im)) continue;
-    const o = cat.items.filter((i) => i.im === im && i.st !== 0).sort((a, b) => a.p - b.p)[0];
-    if (!o) continue;
+    const o = kind(cat, im);
+    if (!o || (!every && !sold(o))) continue;
     const area = !['قطعة', 'طقم'].includes(o.u);
     out.set(im, { x: o, q: area ? 1 : Math.max(1, all.filter((d) => d[0] === im).length), at: [x, y], area });
   }

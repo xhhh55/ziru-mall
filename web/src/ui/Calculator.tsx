@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { asset, fmt, nItems, num, qty, obj, store } from '@/lib/base';
 import { areas, CEIL, FLOOR, plan, RULES, WALL, WIN, type Room, type Rules } from '@/lib/calc';
-import { texture } from '@/lib/catalog';
+import { kind, sold, texture } from '@/lib/catalog';
 import { add, ask, toast, useMall } from '@/lib/engine';
-import type { QLine } from '@/lib/quotes';
+import { asLine } from '@/lib/quotes';
 import { PAINT } from '@/lib/room';
 import { Price, Shot, Stepper } from './bits';
 import { Icon } from './Icon';
@@ -111,12 +111,10 @@ export function Calculator() {
     if (ready) store.set('zm_calc', { r, k, paint });
   }, [r, k, paint, ready]);
   const a = areas(r);
-  const rows = useMemo(() => plan(cat, r, k, u), [cat, r, k, u]);
+  const rows = useMemo(() => plan(cat, r, k, u, true), [cat, r, k, u]);
   const live = rows.filter((x) => !off.has(x.key)).map((x) => ({ ...x, at: x.offers.find((o) => o.id === shop[x.key]) ?? x.offers[0]! }));
-  const total = live.reduce((s, x) => s + x.at.p * x.q, 0);
   const names = (list: string[]): [string, string][] =>
     list
-      .filter((im) => !im || cat.items.some((x) => x.im === im))
       .map((im) => [
         im,
         im
@@ -126,7 +124,7 @@ export function Calculator() {
               ? 'صبغ ملون'
               : im === 'ceiling'
                 ? 'سقف ثانوي جبسم'
-                : cat.items.find((x) => x.im === im)!.n.replace(/ \d+×\d+| \d+ ملم/, '')
+                : kind(cat, im)!.n.replace(/ \d+×\d+| \d+ ملم/, '')
           : NONE,
       ]);
   const mat = (key: 'floor' | 'wall' | 'ceil', label: string, list: string[]) => (
@@ -153,16 +151,12 @@ export function Calculator() {
     toast(t, { label: 'افتح السلة', run: () => location.assign(asset('cart/')) });
   };
   const m2 = (x: string): number => (x === 'floor' ? a.floor : x === 'wall' ? a.walls : a.ceil);
-  /* المول بعده ما بيه هالخامات: الكمية تنحسب من القياس وحده وتروح تسعيرة */
+  /* اللي عند محل هسه ينزل بالسلة، والباقي كميته محسوبة ويروح تسعيرة */
+  const have = live.filter((x) => sold(x.at));
+  const miss = live.filter((x) => !sold(x.at));
+  const total = have.reduce((s, x) => s + x.at.p * x.q, 0);
   const bare = !rows.length;
-  const spare = 1 + u.waste / 100;
-  const litres = (m: number): number => Math.ceil((m * u.coats) / u.paint / 18);
-  const want: QLine[] = [];
-  if (k.floor) want.push({ n: 'كاشي أرضية', q: Math.ceil(a.floor * spare), u: 'م²', d: 'tiles' });
-  if (k.wall.startsWith('paint')) want.push({ n: 'صبغ حيطان، سطل 18 لتر', q: litres(a.walls), u: 'سطل', d: 'paint' });
-  else if (k.wall) want.push({ n: 'تغليف حيطان', q: Math.ceil(a.walls * spare), u: 'م²', d: 'clad' });
-  if (k.ceil === 'ceiling') want.push({ n: 'سقف ثانوي جبس', q: Math.ceil(a.ceil), u: 'م²', d: 'gyps' });
-  else if (k.ceil) want.push({ n: 'صبغ سقف، سطل 18 لتر', q: litres(a.ceil), u: 'سطل', d: 'paint' });
+  const quote = (l: typeof live): void => ask({ sector: 'home', size: Math.round(a.floor), lines: l.map((x) => asLine(x.at, x.q)) });
   const NAME: Record<string, string> = { floor: 'الأرضية', wall: 'الحيطان', ceil: 'السقف' };
   return (
     <div className="calc">
@@ -180,7 +174,7 @@ export function Calculator() {
             <span>
               الحيطان <b>{fmt(a.walls)}</b> م²
             </span>
-            <span className="cost" hidden={bare}>
+            <span className="cost" hidden={!have.length}>
               <i>المواد </i>
               <Price n={total} />
             </span>
@@ -219,28 +213,7 @@ export function Calculator() {
       </div>
       <section className="res" aria-labelledby="rz">
         <h2 id="rz">تحتاج</h2>
-        {bare ? (
-          <div className="none">
-            {want.length ? (
-              <>
-                <p>ماكو محل ينزّل هالخامات بهالوقت. هاي كمياتها ويا هدر القص، ارسلها والمحلات ترجعلك بأسعارها.</p>
-                <dl>
-                  {want.map((x) => (
-                    <div key={x.n}>
-                      <dt>{x.n}</dt>
-                      <dd>{qty(x.q, x.u)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <Link className="btn y big" href="/quote/?new=1" onClick={() => ask({ sector: 'home', size: Math.round(a.floor), lines: want })}>
-                  اطلب تسعيرة
-                </Link>
-              </>
-            ) : (
-              <p>اختار خامة للأرضية أو الحيطان، وتطلع كميتها هنا.</p>
-            )}
-          </div>
-        ) : null}
+        {bare ? <p>اختار خامة للأرضية أو الحيطان، وتطلع كميتها هنا.</p> : null}
         <ul hidden={bare}>
           {main.map((x) => {
             const area = x.at.u === 'م²';
@@ -266,12 +239,18 @@ export function Calculator() {
                   ) : (
                     <p className="nd">{x.need}</p>
                   )}
-                  <Price n={x.at.p * x.q} />
-                  <small>من {x.at.shop.name}</small>
-                  <button type="button" className="btn" onClick={() => put([x], `${qty(x.q, x.at.u)} من ${x.at.n} صارت بالسلة`)}>
-                    <Icon n="cart" />
-                    أضف {qty(x.q, x.at.u)}
-                  </button>
+                  {sold(x.at) ? (
+                    <>
+                      <Price n={x.at.p * x.q} />
+                      <small>من {x.at.shop.name}</small>
+                      <button type="button" className="btn" onClick={() => put([x], `${qty(x.q, x.at.u)} من ${x.at.n} صارت بالسلة`)}>
+                        <Icon n="cart" />
+                        أضف {qty(x.q, x.at.u)}
+                      </button>
+                    </>
+                  ) : (
+                    <small>سعرها يجيك بالتسعيرة</small>
+                  )}
                 </div>
               </li>
             );
@@ -280,15 +259,17 @@ export function Calculator() {
         <footer hidden={bare}>
           <p>
             {more.length ? `وياها مواد الشغل: ${more.map((x) => x.why).join('، ')}` : 'المواد كلها'}
-            <Price n={total} />
+            {have.length ? <Price n={total} /> : null}
           </p>
-          <button type="button" className="btn y big" disabled={!live.length} onClick={() => put(live, `${nItems(live.length)} صارت بالسلة`)}>
-            <Icon n="cart" />
-            ضيف كل الكميات للسلة
-          </button>
+          {have.length ? (
+            <button type="button" className="btn y big" onClick={() => put(have, `${nItems(have.length)} صارت بالسلة`)}>
+              <Icon n="cart" />
+              {miss.length ? `ضيف الموجود هسه، ${nItems(have.length)}` : 'ضيف كل الكميات للسلة'}
+            </button>
+          ) : null}
           {live.length ? (
-            <Link className="lnk" href="/quote/?new=1" onClick={() => ask({ sector: 'home', size: Math.round(a.floor), lines: live.map((x) => ({ n: x.at.n, q: x.q, u: x.at.u, d: x.at.d, i: x.at.id })) })}>
-              خلي المحلات تسعّر هالكميات
+            <Link className={have.length ? 'lnk' : 'btn y big'} href="/quote/?new=1" onClick={() => quote(have.length && miss.length ? miss : live)}>
+              {have.length && miss.length ? 'خلي المحلات تسعّر الباقي' : 'خلي المحلات تسعّر هالكميات'}
             </Link>
           ) : null}
         </footer>
@@ -321,21 +302,23 @@ export function Calculator() {
                   <small>
                     {x.why}: {x.need}
                   </small>
-                  <label>
-                    <span className="vh">المحل</span>
-                    <select value={at.id} onChange={(e) => setShop({ ...shop, [x.key]: e.target.value })}>
-                      {x.offers.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.shop.name}، {fmt(o.p)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  {sold(at) ? (
+                    <label>
+                      <span className="vh">المحل</span>
+                      <select value={at.id} onChange={(e) => setShop({ ...shop, [x.key]: e.target.value })}>
+                        {x.offers.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.shop.name}، {fmt(o.p)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                 </div>
                 <p>
                   <b>{qty(x.q, at.u)}</b>
                 </p>
-                <Price n={at.p * x.q} />
+                {sold(at) ? <Price n={at.p * x.q} /> : <small className="price">بالتسعيرة</small>}
                 <button
                   type="button"
                   className="x"
@@ -354,13 +337,19 @@ export function Calculator() {
         </ul>
         <footer>
           <p>
-            المواد بلا أجور عمل ولا توصيل
-            <Price n={total} />
+            {have.length ? 'المواد بلا أجور عمل ولا توصيل' : 'الكميات جاهزة، والسعر يجيك من المحلات'}
+            {have.length ? <Price n={total} /> : null}
           </p>
-          <button type="button" className="btn y big" disabled={!live.length} onClick={() => put(live, `${nItems(live.length)} صارت بالسلة`)}>
-            <Icon n="cart" />
-            ضيفها كلها للسلة
-          </button>
+          {have.length || !live.length ? (
+            <button type="button" className="btn y big" disabled={!live.length} onClick={() => put(have, `${nItems(have.length)} صارت بالسلة`)}>
+              <Icon n="cart" />
+              {miss.length ? 'ضيف الموجود للسلة' : 'ضيفها كلها للسلة'}
+            </button>
+          ) : (
+            <Link className="btn y big" href="/quote/?new=1" onClick={() => quote(live)}>
+              اطلب تسعيرة
+            </Link>
+          )}
         </footer>
       </section>
     </div>

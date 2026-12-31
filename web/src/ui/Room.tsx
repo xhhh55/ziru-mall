@@ -2,8 +2,10 @@
 // غرفة جاهزة تنضغط: كل نقطة قطعة تنباع، بسعرها ومحلها، وتنزل بالسلة من مكانها
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { asset, fmt, qty } from '@/lib/base';
-import { add, inCart, toast, useMall } from '@/lib/engine';
+import { asset, fmt, nItems, qty } from '@/lib/base';
+import { sold } from '@/lib/catalog';
+import { add, ask, inCart, toast, useMall } from '@/lib/engine';
+import { asLine } from '@/lib/quotes';
 import { ROOMS, spots, total, type Spot, type View } from '@/lib/rooms';
 import { etaText, stars } from '@/lib/trust';
 import { Price, Shot, Stars } from './bits';
@@ -151,19 +153,23 @@ export function RoomPic({
 }
 
 export function wholeRoom(l: Spot[], n: string): void {
-  const p = l.filter((s) => !s.area);
+  const p = l.filter((s) => !s.area && sold(s.x));
   for (const s of p) add(s.x.id, s.q, true);
   toast(`قطع ${n} كلها صارت بالسلة`, { label: 'افتح السلة', run: () => location.assign(asset('cart/')) });
 }
 
 /** الغرفة وقائمتها: النقطة والسطر يأشرون على نفس القطعة */
 export function Rooms({ first = 'salon', head, pick, title, only }: { first?: string; head?: boolean; pick?: (k: string) => void; title?: string; only?: string[] }) {
-  const { cat } = useMall();
+  const { cat, mode } = useMall();
   const [k, setK] = useState(first);
   useEffect(() => setK(first), [first]);
   const [on, setOn] = useState('');
   const tall = useTall();
-  const l = useMemo(() => spots(cat, k, tall ? 't' : 'w'), [cat, k, tall]);
+  const l = useMemo(() => spots(cat, k, tall ? 't' : 'w', true).sort((a, b) => Number(sold(b.x)) - Number(sold(a.x))), [cat, k, tall]);
+  const wait = mode === 'wait' && !cat.items.length;
+  const have = l.filter((s) => sold(s.x));
+  const miss = wait ? [] : l.filter((s) => !sold(s.x));
+  const buy = have.filter((s) => !s.area);
   const r = ROOMS.find((x) => x.k === k) ?? ROOMS[0]!;
   const list = only ? ROOMS.filter((x) => only.includes(x.k)) : ROOMS;
   const go = (id: string): void => {
@@ -177,7 +183,13 @@ export function Rooms({ first = 'salon', head, pick, title, only }: { first?: st
       <header className="hd">
         <div>
           <H id="rm">{head ? <Link href="/atelier/">{title || 'غرف جاهزة'}</Link> : 'غرف جاهزة'}</H>
-          <p>كل قطعة بالصورة من محلات المول. اضغط أي نقطة وشوف سعرها ومحلها.</p>
+          <p>
+            {!miss.length
+              ? 'كل قطعة بالصورة من محلات المول. اضغط أي نقطة وشوف سعرها ومحلها.'
+              : have.length
+                ? 'القطعة اللي عليها نقطة موجودة هسه. والباقي تسعّرلك المحلات مثله.'
+                : 'غرف مفروشة بقطعها. اختار غرفة، والمحلات تسعّرلك مثلها.'}
+          </p>
         </div>
         {list.length > 1 ? (
           <div className="line" role="group" aria-label="الغرف">
@@ -192,13 +204,13 @@ export function Rooms({ first = 'salon', head, pick, title, only }: { first?: st
       <div className="rwork">
         <figure key={k}>
           <RoomPic k={k} eager={!head} alt={`${r.n}. ${r.t}`} />
-          <Dots l={l} on={on} set={setOn} />
+          <Dots l={have} on={on} set={setOn} />
         </figure>
-        <div className="rlist">
+        <div className="rlist" aria-busy={wait || undefined}>
           <h3>{r.n}</h3>
           <p>{r.t}</p>
           <ul>
-            {l.map((s) => (
+            {have.map((s) => (
               <li key={s.x.id} data-on={on === s.x.id || undefined}>
                 <button type="button" onClick={() => setOn(on === s.x.id ? '' : s.x.id)} aria-pressed={on === s.x.id}>
                   <Shot x={s.x} sizes="64px" />
@@ -213,17 +225,36 @@ export function Rooms({ first = 'salon', head, pick, title, only }: { first?: st
                 </button>
               </li>
             ))}
+            {miss.map((s) => (
+              <li key={s.x.id} className="q">
+                <Shot x={s.x} sizes="64px" />
+                <span>
+                  <b>{s.x.n}</b>
+                  {s.q > 1 ? <small>{qty(s.q, s.x.u)}</small> : null}
+                </span>
+                <small>بالتسعيرة</small>
+              </li>
+            ))}
           </ul>
           <footer>
-            <p>
-              <small>قطع الغرفة كلها</small>
-              <Price n={total(l)} />
-            </p>
-            <button type="button" className="btn y wide" onClick={() => wholeRoom(l, r.n)}>
-              <Icon n="cart" />
-              أضف الغرفة للسلة
-            </button>
-            {l.some((s) => s.area) ? (
+            {buy.length ? (
+              <>
+                <p>
+                  <small>{miss.length ? `الموجود هسه، ${nItems(buy.length)}` : 'قطع الغرفة كلها'}</small>
+                  <Price n={total(have)} />
+                </p>
+                <button type="button" className="btn y wide" onClick={() => wholeRoom(have, r.n)}>
+                  <Icon n="cart" />
+                  {miss.length ? 'أضفها للسلة' : 'أضف الغرفة للسلة'}
+                </button>
+              </>
+            ) : null}
+            {miss.length ? (
+              <Link className={`btn wide${buy.length ? '' : ' y'}`} href="/quote/?new=1" onClick={() => ask({ sector: r.s, lines: (buy.length ? miss : l).map((s) => asLine(s.x, s.q)) })}>
+                {buy.length ? 'سعّرلي الباقي' : 'خلي المحلات تسعّرها'}
+              </Link>
+            ) : null}
+            {have.some((s) => s.area) ? (
               <p className="note">
                 الأرضية والحيطان على قد مساحتك، <Link href="/calculator/">احسبها هنا</Link>.
               </p>

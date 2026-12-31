@@ -4,18 +4,18 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { cnt, fmt, nItems, nShops, store } from '@/lib/base';
-import { inSpace, SPACES, uniq } from '@/lib/catalog';
+import { inSpace, sold, SPACES, uniq } from '@/lib/catalog';
 import { isSector, SECTORS, sectorsOf, type SectorKey } from '@/lib/config';
-import { add, toast, useMall } from '@/lib/engine';
+import { add, ask, toast, useMall } from '@/lib/engine';
 import { hasKit, kit, span, type KitRow } from '@/lib/kits';
 import { own, SECTOR_ROOM } from '@/lib/pics';
+import { asLine } from '@/lib/quotes';
 import { ROOMS } from '@/lib/rooms';
 import type { Offer, SpaceKey } from '@/lib/types';
 import { Grid, Price, Shot, Stepper } from './bits';
 import { Icon } from './Icon';
 import { RoomPic, Rooms } from './Room';
-import { ask } from '@/lib/engine';
-import { Front } from './Stores';
+import { Fronts } from './Stores';
 
 const Pic3 = ({ k, eager }: { k: SectorKey; eager?: boolean }) => {
   const { cfg } = useMall();
@@ -79,8 +79,9 @@ export function Sectors({ t }: { t?: string }) {
 
 /** قائمة تجهيز المكان: تتحسب على المساحة، وتنشال وتنضاف وتنزل بالسلة سوا */
 function KitList({ k }: { k: SpaceKey }) {
-  const { cat } = useMall();
+  const { cat, mode } = useMall();
   const router = useRouter();
+  const wait = mode === 'wait' && !cat.items.length;
   const [at, lo, hi] = span(k);
   const [m, setM] = useState(at);
   const [own1, setOwn] = useState<Record<string, number>>({});
@@ -94,8 +95,10 @@ function KitList({ k }: { k: SpaceKey }) {
   const all = [...base, ...pieces];
   const q = (r: KitRow): number => own1[r.key] ?? r.q;
   const live = all.filter((r) => !off.has(r.key));
-  const sum = live.reduce((a, r) => a + r.x.p * q(r), 0);
-  const shops = [...new Set(live.map((r) => r.x.shop))];
+  /* اللي عند المحلات هسه ينحسب، والباقي ينكتب بالتسعيرة */
+  const have = live.filter((r) => sold(r.x));
+  const sum = have.reduce((a, r) => a + r.x.p * q(r), 0);
+  const shops = [...new Set(have.map((r) => r.x.shop))];
   const fee = shops.reduce((a, s) => a + s.fee, 0);
   const flip = (key: string): void => {
     const s = new Set(off);
@@ -112,13 +115,17 @@ function KitList({ k }: { k: SpaceKey }) {
               <Shot x={r.x} sizes="200px" />
               <div>
                 {r.why ? <small>{r.why}</small> : null}
-                <Link href={`/product/?id=${r.x.id}`}>
+                {sold(r.x) ? (
+                  <Link href={`/product/?id=${r.x.id}`}>
+                    <b>{r.x.n}</b>
+                  </Link>
+                ) : (
                   <b>{r.x.n}</b>
-                </Link>
-                <small>{r.x.shop.name}</small>
+                )}
+                {sold(r.x) ? <small>{r.x.shop.name}</small> : null}
               </div>
               <Stepper v={q(r)} label={`كمية ${r.x.n}`} set={(n) => (n > 0 ? setOwn({ ...own1, [r.key]: n }) : flip(r.key))} />
-              <Price n={r.x.p * q(r)} />
+              {sold(r.x) ? <Price n={r.x.p * q(r)} /> : <small className="price">{wait ? '' : 'بالتسعيرة'}</small>}
               <button type="button" className="x" aria-pressed={!off.has(r.key)} aria-label={off.has(r.key) ? `رجّع ${r.x.n}` : `شيل ${r.x.n}`} onClick={() => flip(r.key)}>
                 <Icon n={off.has(r.key) ? 'plus' : 'x'} />
               </button>
@@ -152,39 +159,49 @@ function KitList({ k }: { k: SpaceKey }) {
             }}
           />
         </label>
-        <dl>
-          <div>
-            <dt>{nItems(live.length)}</dt>
-            <dd>{fmt(sum)}</dd>
-          </div>
-          <div>
-            <dt>توصيل {nShops(shops.length)}</dt>
-            <dd>{fee ? fmt(fee) : 'مجاني'}</dd>
-          </div>
-        </dl>
-        <p className="tot">
-          <Price n={sum + fee} />
-        </p>
-        <button
-          type="button"
-          className="btn y wide"
-          disabled={!live.length}
-          onClick={() => {
-            for (const r of live) add(r.x.id, q(r), true);
-            toast(`${nItems(live.length)} صارت بالسلة`, { label: 'افتح السلة', run: () => router.push('/cart/') });
-          }}
-        >
-          <Icon n="cart" />
-          أضف القائمة للسلة
-        </button>
+        {have.length ? (
+          <>
+            <dl>
+              <div>
+                <dt>{have.length < live.length ? `الموجود هسه، ${nItems(have.length)} من ${live.length}` : nItems(have.length)}</dt>
+                <dd>{fmt(sum)}</dd>
+              </div>
+              <div>
+                <dt>توصيل {nShops(shops.length)}</dt>
+                <dd>{fee ? fmt(fee) : 'مجاني'}</dd>
+              </div>
+            </dl>
+            <p className="tot">
+              <Price n={sum + fee} />
+            </p>
+            <button
+              type="button"
+              className="btn y wide"
+              onClick={() => {
+                for (const r of have) add(r.x.id, q(r), true);
+                toast(`${nItems(have.length)} صارت بالسلة`, { label: 'افتح السلة', run: () => router.push('/cart/') });
+              }}
+            >
+              <Icon n="cart" />
+              {have.length < live.length ? 'أضف الموجود للسلة' : 'أضف القائمة للسلة'}
+            </button>
+          </>
+        ) : (
+          <dl>
+            <div>
+              <dt>القائمة</dt>
+              <dd>{nItems(live.length)}</dd>
+            </div>
+          </dl>
+        )}
         <Link
-          className="btn wide"
+          className={`btn wide${have.length ? '' : ' y'}`}
           href="/quote/?new=1"
-          onClick={() => ask({ sector: SECTORS.find((x) => x.l.includes(k))!.k, space: k, size: m, lines: live.map((r) => ({ n: r.x.n, q: q(r), u: r.x.u, d: r.x.d, i: r.x.id })) })}
+          onClick={() => ask({ sector: SECTORS.find((x) => x.l.includes(k))!.k, space: k, size: m, lines: live.map((r) => asLine(r.x, q(r))) })}
         >
           خلي المحلات تسعّرها
         </Link>
-        <p className="note">حساب تقريبي بهدر 10% وارتفاع 3 متر، من أرخص محل عنده المادة. غيّر أي كمية، أو شيل اللي ما تحتاجه.</p>
+        <p className="note">حساب تقريبي بهدر 10% وارتفاع 3 متر{have.length ? '، من أرخص محل عنده المادة' : ''}. غيّر أي كمية، أو شيل اللي ما تحتاجه.</p>
       </aside>
     </div>
   );
@@ -251,27 +268,27 @@ export function SectorPage() {
         <KitList k={at} />
       </section>
       <Rooms head only={rooms} first={rooms[0]} key={on} />
-      <section className="near">
-        <h2>
-          <Link href={`/market/?sc=${on}`}>
-            من السوق <small>{cnt(items.n, 'مادة وحدة', 'مادتين', 'مواد', 'مادة')}</small>
-          </Link>
-        </h2>
-        <Grid l={items.l} />
-        <Link className="btn k more" href={`/market/?sc=${on}`}>
-          شوف الكل
-        </Link>
-      </section>
+      {items.n ? (
+        <section className="near">
+          <h2>
+            <Link href={`/market/?sc=${on}`}>
+              من السوق <small>{cnt(items.n, 'مادة وحدة', 'مادتين', 'مواد', 'مادة')}</small>
+            </Link>
+          </h2>
+          <Grid l={items.l} />
+          {items.n > items.l.length ? (
+            <Link className="btn k more" href={`/market/?sc=${on}`}>
+              شوف الكل
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
       {shops.length > 2 ? (
         <section className="nbr" aria-labelledby="ns">
           <header className="hd">
             <h2 id="ns">محلات تخصها</h2>
           </header>
-          <div className="street">
-            {shops.map((x) => (
-              <Front key={x.id} s={x} />
-            ))}
-          </div>
+          <Fronts l={shops} />
         </section>
       ) : null}
     </div>

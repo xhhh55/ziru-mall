@@ -1,5 +1,5 @@
 import { cnt, qty } from './base';
-import type { Catalog } from './catalog';
+import { kind, type Catalog } from './catalog';
 import type { Offer } from './types';
 
 export interface Room {
@@ -63,25 +63,32 @@ const r1 = (n: number): string => n.toLocaleString('en-US', { maximumFractionDig
 /** «9 لتر» أو «25 كغم» من اسم المادة: حجم العبوة */
 const size = (x: Offer | undefined, unit: string, or: number): number => Number(new RegExp(`(\\d+(?:\\.\\d+)?) ?${unit}`).exec(x?.n ?? '')?.[1]) || (x?.u === unit ? 1 : or);
 
-export function plan(cat: Catalog, room: Room, k: { floor: string; wall: string; ceil: string }, u: Rules): Row[] {
+/** every: حتى المواد اللي ما عند أي محل تنحسب كميتها، بلا سعر */
+export function plan(cat: Catalog, room: Room, k: { floor: string; wall: string; ceil: string }, u: Rules, every = false): Row[] {
+  const get = (im: string): Offer[] => {
+    const l = pick(cat, im);
+    const x = l.length || !every ? undefined : kind(cat, im);
+    return x ? [x] : l;
+  };
   const a = areas(room);
   const rows: Row[] = [];
   const put = (key: string, im: string, why: string, need: string, q: number): void => {
-    const offers = pick(cat, im);
+    const offers = get(im);
     if (offers.length && q > 0) rows.push({ key, why, need, q: Math.ceil(q - 1e-9), offers });
   };
   const waste = 1 + u.waste / 100;
   let glued = 0;
   const cover = (key: string, im: string, m: number, why: string): void => {
-    const x = pick(cat, im)[0];
+    const x = get(im)[0];
     if (!x) return;
     put(key, im, why, `${r1(m)} م² وزايد ${u.waste}% للقص`, m * waste);
     if (x.d === 'tiles' || (x.d === 'marble' && im !== 'stone')) glued += m;
   };
   let painted = 0;
   const paint = (key: string, im: string, m: number, why: string): void => {
+    if (!get(im).length) return;
     const l = (m * u.coats) / u.paint;
-    put(key, im, why, `${r1(m)} م²، ${cnt(u.coats, 'وجه واحد', 'وجهين', 'وجوه', 'وجه')}، يعني ${r1(l)} لتر`, l / size(pick(cat, im)[0], 'لتر', 9));
+    put(key, im, why, `${r1(m)} م²، ${cnt(u.coats, 'وجه واحد', 'وجهين', 'وجوه', 'وجه')}، يعني ${r1(l)} لتر`, l / size(get(im)[0], 'لتر', 9));
     painted += m;
   };
   if (k.floor) cover('floor', k.floor, a.floor, 'الأرضية');
@@ -90,12 +97,12 @@ export function plan(cat: Catalog, room: Room, k: { floor: string; wall: string;
   if (k.ceil === 'ceiling') put('ceil', 'ceiling', 'السقف', `${r1(a.ceil)} م²`, a.ceil);
   else if (k.ceil) paint('ceil', k.ceil, a.ceil, 'السقف');
   if (glued) {
-    put('glue', 'glue', 'لاصق', `${r1(glued)} م²، ${r1(u.glue)} كغم للمتر`, (glued * u.glue) / size(pick(cat, 'glue')[0], 'كغم', 25));
-    put('grout', 'grout', 'ترويبة', `${r1(glued)} م²، ${r1(u.grout)} كغم للمتر`, (glued * u.grout) / size(pick(cat, 'grout')[0], 'كغم', 5));
+    put('glue', 'glue', 'لاصق', `${r1(glued)} م²، ${r1(u.glue)} كغم للمتر`, (glued * u.glue) / size(get('glue')[0], 'كغم', 25));
+    put('grout', 'grout', 'ترويبة', `${r1(glued)} م²، ${r1(u.grout)} كغم للمتر`, (glued * u.grout) / size(get('grout')[0], 'كغم', 5));
   }
   if (painted) {
-    put('putty', 'putty', 'معجون', `${r1(painted)} م²، ${r1(u.putty)} كغم للمتر`, (painted * u.putty) / size(pick(cat, 'putty')[0], 'كغم', 15));
-    put('primer', 'primer', 'أساس', `${r1(painted)} م² وجه واحد`, painted / u.paint / size(pick(cat, 'primer')[0], 'لتر', 9));
+    put('putty', 'putty', 'معجون', `${r1(painted)} م²، ${r1(u.putty)} كغم للمتر`, (painted * u.putty) / size(get('putty')[0], 'كغم', 15));
+    put('primer', 'primer', 'أساس', `${r1(painted)} م² وجه واحد`, painted / u.paint / size(get('primer')[0], 'لتر', 9));
     put('roller', 'roller', 'رولة', 'وحدة تكفي', 1);
   }
   return rows;

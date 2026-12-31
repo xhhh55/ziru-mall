@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { asset, fmt, latin } from '@/lib/base';
-import { dims, GROUPS, photo, plain, plainSet, shot, shotSet, srcSet, thumb } from '@/lib/catalog';
+import { dims, photo, plain, plainSet, shot, shotSet, srcSet, thumb } from '@/lib/catalog';
 import { add, inCart, toggleFav, useMall } from '@/lib/engine';
 import { own } from '@/lib/pics';
 import { nRates, tag } from '@/lib/trust';
@@ -142,28 +142,46 @@ export function Card({ x, eager }: { x: Offer; eager?: boolean }) {
     </article>
   );
 }
-export const Grid = ({ l, children, eager = 0 }: { l: Offer[]; children?: ReactNode; eager?: number }) => (
-  <div className="cards">
-    {children}
-    {l.map((x, i) => (
-      <Card key={x.id} x={x} eager={i < eager} />
-    ))}
-  </div>
-);
+/** wait: كم بطاقة فارغة تحجز المكان لحد ما توصل البضاعة */
+export function Grid({ l, children, eager = 0, wait = 0 }: { l: Offer[]; children?: ReactNode; eager?: number; wait?: number }) {
+  const { cat, mode } = useMall();
+  const n = wait && mode === 'wait' && !cat.items.length ? wait : 0;
+  return (
+    <div className="cards" aria-busy={!!n || undefined}>
+      {children}
+      {Array.from({ length: n }, (_, i) => (
+        <article className="card ghost" key={i} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </article>
+      ))}
+      {l.map((x, i) => (
+        <Card key={x.id} x={x} eager={i < eager} />
+      ))}
+    </div>
+  );
+}
 
 /** شريط الأقسام: نفسه بالسوق وبقائمة الموبايل */
-export const Board = ({ now, done }: { now?: string; done?: () => void }) => (
-  <ul className="board">
-    {GROUPS.map((g) => (
-      <li key={g.k}>
-        <Link onClick={done} href={`/market/?g=${g.k}`} aria-current={now === g.k || undefined}>
-          <img src={asset(`img/c/${g.k}-s.webp`)} width={420} height={560} alt="" loading="lazy" decoding="async" />
-          <b>{g.n}</b>
-        </Link>
-      </li>
-    ))}
-  </ul>
-);
+export function Board({ now, done }: { now?: string; done?: () => void }) {
+  const { cat } = useMall();
+  /* أقسام قليلة: المفتوح ما ينعاد، والباقي ياخذ العرض كله */
+  const few = cat.groups.length < 5;
+  const l = few ? cat.groups.filter((g) => g.k !== now) : cat.groups;
+  return (
+    <ul className="board" data-few={few || undefined} style={{ '--n': l.length } as React.CSSProperties}>
+      {l.map((g) => (
+        <li key={g.k}>
+          <Link onClick={done} href={`/market/?g=${g.k}`} aria-current={now === g.k || undefined}>
+            {few ? <Scene k={g.k} tallAt="(max-width: 0px)" /> : <img src={asset(`img/c/${g.k}-s.webp`)} width={420} height={560} alt="" loading="lazy" decoding="async" />}
+            <b>{g.n}</b>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function Stepper({ v, set, label, step = 1 }: { v: number; set: (n: number) => void; label: string; step?: number }) {
   return (

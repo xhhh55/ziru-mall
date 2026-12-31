@@ -5,7 +5,7 @@ import { fmt, nItems, showPhone } from '@/lib/base';
 import { SECTORS, type SectorKey } from '@/lib/config';
 import type { Status } from '@/lib/types';
 import { can, useAct, useApp, useLate, useLoad, useMe } from '~/lib/app';
-import { ago, bday, excel, dayStart, late, NEXT, OCOLS, shops, STATUS, term, type OrderRow } from '~/lib/data';
+import { ago, bday, DRILL, drill, excel, dayStart, late, NEXT, OCOLS, shops, STATUS, term, type OrderRow } from '~/lib/data';
 import { db } from '~/lib/db';
 import { Btn, Empty, Head, Money, Pager, Seek, Seg, Wait } from './kit';
 import { OrderSheet, sectorName, step, Tag } from './Order';
@@ -46,6 +46,9 @@ export function Orders() {
     if (r.error) throw r.error;
     return { n: r.count ?? 0, rows: r.data as unknown as OrderRow[] };
   }, [tab, s, shop, sec, from, to, at, v.orders]);
+  /* طلب التجربة المفتوح يطلع فوگ الطلبات، وما يدخل بعددها ولا بملف الإكسل */
+  const dr = useLoad(async () => (me.shop ? drill(me.shop.id) : null), [me.shop?.id, v.orders]);
+  const test = dr.d && !at && !s && !sec && !from && !to && (tab === 'open' ? !['done', 'cancel'].includes(dr.d.status) : tab === dr.d.status && !['done', 'cancel'].includes(tab)) ? [dr.d] : [];
   const reset = <T,>(f: (x: T) => void) => (x: T): void => {
     setAt(0);
     f(x);
@@ -115,9 +118,9 @@ export function Orders() {
       </div>
       <Wait q={l}>
         {(d) =>
-          d.rows.length ? (
+          d.rows.length || test.length ? (
             <>
-              <OrderTable rows={d.rows} boss={boss} show={show} busy={busy} next={(o) => void run(async () => { const n = NEXT[o.status]!; await step(o, n[0]); l.again(); }, `${o.id}: ${STATUS[NEXT[o.status]![0]]}`)} />
+              <OrderTable rows={[...test, ...d.rows]} boss={boss} show={show} busy={busy} next={(o) => void run(async () => { const n = NEXT[o.status]!; await step(o, n[0]); l.again(); }, `${o.drill ? 'التجربة' : o.id}: ${STATUS[NEXT[o.status]![0]]}`)} />
               <Pager n={d.n} at={at} size={SIZE} set={setAt} />
             </>
           ) : s || shop || sec || from || to ? (
@@ -129,7 +132,7 @@ export function Orders() {
           )
         }
       </Wait>
-      {open ? <OrderSheet key={open} id={open} onClose={() => show(null)} changed={l.again} /> : null}
+      {open ? <OrderSheet key={open} id={open} onClose={() => show(null)} changed={open === DRILL ? dr.again : l.again} /> : null}
     </>
   );
 }
@@ -155,7 +158,7 @@ export function OrderTable({ rows, boss, show, next, busy }: { rows: OrderRow[];
             <tr key={o.id} data-late={late(o) || undefined}>
               <th scope="row">
                 <button type="button" className="cover" onClick={() => show(o.id)}>
-                  <bdi dir="ltr">{o.id}</bdi>
+                  {o.drill ? 'طلب تجربة' : <bdi dir="ltr">{o.id}</bdi>}
                 </button>
                 <small>
                   {boss ? `${o.data.shopName}، ` : ''}
@@ -164,7 +167,7 @@ export function OrderTable({ rows, boss, show, next, busy }: { rows: OrderRow[];
               </th>
               <td>
                 {o.data.cust.name}
-                <small dir="ltr">{showPhone(o.data.cust.phone)}</small>
+                {o.drill ? <small>ما ينحسب بالمبيعات</small> : <small dir="ltr">{showPhone(o.data.cust.phone)}</small>}
               </td>
               <td>
                 <Money v={o.data.total} small />

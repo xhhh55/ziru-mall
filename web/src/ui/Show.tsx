@@ -8,21 +8,21 @@ import { canTurn, height, photo, place } from '@/lib/catalog';
 import { add, useMall } from '@/lib/engine';
 import { gpu } from '@/lib/gpu';
 import type { Act, Frame, Stage } from '@/lib/stage';
-import type { Offer } from '@/lib/types';
+import type { DeptKey, Offer } from '@/lib/types';
 import { Icon } from './Icon';
 
 const HOLD = 7000;
-/** القسم، كلمته، والقطعة اللي تمثّله. إذا المحل شالها ناخذ أول قطعة مجسمة من القسم */
-const CAST: { g: string; w: string; id: string; tiles?: string[] }[] = [
-  { g: 'power', w: 'إنارة', id: 's3p18' },
-  { g: 'home', w: 'أثاث', id: 's9p66' },
-  { g: 'open', w: 'أبواب', id: 's6p0' },
-  { g: 'surface', w: 'كاشي', id: 's1p9', tiles: ['glaze', 'marble_green', 'terrazzo', 'marble_carrara'] },
-  { g: 'yard', w: 'حدائق', id: 's10p1' },
-  { g: 'water', w: 'حمامات', id: 's5p8' },
-  { g: 'pro', w: 'مشاريع', id: 's15p5' },
-  { g: 'air', w: 'تبريد', id: 's11p0' },
-  { g: 'base', w: 'عدد', id: 's4p17' },
+/** القسم، كلمته، والقطعة اللي تمثّله. إذا المحل شالها ناخذ أول قطعة مجسمة تنطبق عليها الكلمة */
+const CAST: { g: string; w: string; id: string; im: string; d: DeptKey[]; tiles?: string[] }[] = [
+  { g: 'power', w: 'إنارة', id: 's3p18', im: 'chand2', d: ['light'] },
+  { g: 'home', w: 'أثاث', id: 's9p66', im: 'sofa7', d: ['decor', 'kids'] },
+  { g: 'open', w: 'أبواب', id: 's6p0', im: 'door', d: [] },
+  { g: 'surface', w: 'كاشي', id: 's1p9', im: 'glaze', d: [], tiles: ['glaze', 'marble_green', 'terrazzo', 'marble_carrara'] },
+  { g: 'yard', w: 'حدائق', id: 's10p1', im: 'outset', d: ['out', 'plants'] },
+  { g: 'water', w: 'حمامات', id: 's5p8', im: 'vanity', d: ['bath'] },
+  { g: 'pro', w: 'مشاريع', id: 's15p5', im: 'barber2', d: ['cafe', 'shopfit', 'office', 'salon', 'gym'] },
+  { g: 'air', w: 'تبريد', id: 's11p0', im: 'ac', d: ['cool'] },
+  { g: 'base', w: 'عدد', id: 's4p17', im: 'toolch', d: ['tools'] },
 ];
 interface Scene1 {
   g: string;
@@ -37,11 +37,12 @@ const act = (x: Offer, tiles?: string[]): Act | null => {
 };
 
 export function Show() {
-  const { cat } = useMall();
+  const { cat, mode } = useMall();
   const list = useMemo(
     () =>
-      CAST.flatMap(({ g, w, id, tiles }): Scene1[] => {
-        const x = cat.byId.get(id);
+      CAST.flatMap(({ g, w, id, im, d, tiles }): Scene1[] => {
+        const live = cat.items.filter((y) => y.st !== 0 && !y.ph);
+        const x = cat.byId.get(id) ?? live.find((y) => y.im === im) ?? live.find((y) => d.includes(y.d) && canTurn(y));
         return x ? [{ g, w, x, act: act(x, x.ph ? undefined : tiles) }] : [];
       }),
     [cat],
@@ -64,7 +65,8 @@ export function Show() {
   const ends = useRef<{ x: number; y: number; in: number }[]>([]);
   const dir = useRef(1);
   const n = list.length;
-  const s = list[at];
+  const has = n > 0;
+  const s = list[at % Math.max(1, n)];
 
   const go = useCallback(
     (i: number, d?: number) => {
@@ -88,7 +90,7 @@ export function Show() {
       a.disconnect();
       b.disconnect();
     };
-  }, []);
+  }, [has]);
 
   /* الكلمة تاخذ أكبر حجم يوسعها المسرح، ونهاية كل خط يم مكان الكلام. تنحسب مرة لكل مقاس شاشة */
   const measure = useCallback(() => {
@@ -175,7 +177,7 @@ export function Show() {
       stage.current = null;
       setUp(false);
     };
-  }, [near, each]);
+  }, [near, each, has]);
 
   useEffect(() => {
     if (!s) return;
@@ -204,7 +206,8 @@ export function Show() {
   }, [measure]);
 
   const grab = useRef<{ x: number; far: number } | null>(null);
-  if (!s) return null;
+  /* لحد ما توصل البضاعة المكان محجوز، حتى الصفحة ما تنزل وتصعد */
+  if (!s) return mode === 'wait' && !cat.items.length ? <section className="show" ref={root} aria-hidden="true" /> : null;
   const h = height(s.x);
   const old = was === null ? null : list[was];
   return (
@@ -299,24 +302,26 @@ export function Show() {
           افتح المنتج
         </Link>
       </div>
-      <div className="deck">
-        <button type="button" className="pp" aria-label={on ? 'وقّف العرض' : 'شغّل العرض'} onClick={() => setOn(!on)}>
-          <svg viewBox="0 0 52 52" aria-hidden="true">
-            <circle cx={26} cy={26} r={25} />
-            <circle key={at} className="ring" cx={26} cy={26} r={25} pathLength={1} style={{ animationDuration: `${HOLD}ms` }} onAnimationEnd={() => go(at + 1, 1)} />
-          </svg>
-          <Icon n={on ? 'pause' : 'play'} />
-        </button>
-        <button type="button" aria-label="القطعة اللي قبلها" onClick={() => go(at - 1, -1)}>
-          <Icon n="next" />
-        </button>
-        <button type="button" className="flip" data-next aria-label="القطعة اللي بعدها" onClick={() => go(at + 1, 1)}>
-          <Icon n="next" />
-        </button>
-        <p className="count">
-          {at + 1} / {n}
-        </p>
-      </div>
+      {n > 1 ? (
+        <div className="deck">
+          <button type="button" className="pp" aria-label={on ? 'وقّف العرض' : 'شغّل العرض'} onClick={() => setOn(!on)}>
+            <svg viewBox="0 0 52 52" aria-hidden="true">
+              <circle cx={26} cy={26} r={25} />
+              <circle key={at} className="ring" cx={26} cy={26} r={25} pathLength={1} style={{ animationDuration: `${HOLD}ms` }} onAnimationEnd={() => go(at + 1, 1)} />
+            </svg>
+            <Icon n={on ? 'pause' : 'play'} />
+          </button>
+          <button type="button" aria-label="القطعة اللي قبلها" onClick={() => go(at - 1, -1)}>
+            <Icon n="next" />
+          </button>
+          <button type="button" className="flip" data-next aria-label="القطعة اللي بعدها" onClick={() => go(at + 1, 1)}>
+            <Icon n="next" />
+          </button>
+          <p className="count">
+            {at + 1} / {n}
+          </p>
+        </div>
+      ) : null}
     </section>
   );
 }

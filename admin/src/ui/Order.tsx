@@ -5,8 +5,8 @@ import { fmt, qty, showPhone, when } from '@/lib/base';
 import { DEPTS } from '@/lib/catalog';
 import { SECTORS } from '@/lib/config';
 import type { Status } from '@/lib/types';
-import { can, useAct, useLoad, useMe } from '~/lib/app';
-import { ago, NEXT, OCOLS, SLOT, STATUS, wa, type OrderRow } from '~/lib/data';
+import { beat, can, useAct, useLoad, useMe } from '~/lib/app';
+import { ago, DRILL, drill, NEXT, OCOLS, SLOT, STATUS, wa, type OrderRow } from '~/lib/data';
 import { db, must, rpc } from '~/lib/db';
 import { askText, Btn, copy, Empty, Field, Money, Num, Sheet, Wait } from './kit';
 import { Icon } from './Icon';
@@ -20,9 +20,22 @@ export const sectorName = (k: string | null): string => SECTORS.find((s) => s.k 
 const WHY = ['خلصت البضاعة', 'الزبون غيّر رأيه', 'العنوان بعيد', 'الزبون ما يرد'];
 
 export async function step(o: OrderRow, st: Status, why = ''): Promise<void> {
-  await rpc('set_status', { oid: o.id, st, why });
+  if (o.drill) {
+    await rpc('drill_step', { st });
+    beat('orders');
+  } else await rpc('set_status', { oid: o.id, st, why });
 }
+/** شنو يصير بكل خطوة. تطلع بطلب التجربة بس */
+const GUIDE: Record<Status, [string, string]> = {
+  new: ['هيچ يوصلك الطلب', 'شوف المواد والعنوان. إذا البضاعة موجودة اضغط «اقبل الطلب»، والزبون يوصله خبر بلحظتها.'],
+  ok: ['قبلته', 'اضغط «ابدأ التجهيز» من تبدي تلم المواد. بالطلب الحقيقي، إذا مادة خلصت تنقّصها من هالورقة والمجموع يتعدل وحده.'],
+  prep: ['يتجهّز', 'اطبع الوصل من آخر الورقة وخليه ويا البضاعة. من تطلع السيارة اضغط «طلع بالطريق».'],
+  ship: ['بالطريق', 'من يستلم الزبون ويدفع اضغط «وصل للزبون». هنا يخلص الطلب، والحقيقي ينحسب بمبيعاتك.'],
+  done: ['خلصت التجربة', 'هيچ يمشي كل طلب من يوصلك لحد ما يستلمه الزبون. هذا ما انحسب بمبيعاتك ولا نقص من مخزونك.'],
+  cancel: ['لغيت التجربة', 'بالطلب الحقيقي السبب يوصل للزبون والبضاعة ترجع لمخزونك. تكدر تعيد التجربة بأي وقت.'],
+};
 export async function cancelIt(o: OrderRow): Promise<string | null> {
+  if (o.drill) return askText({ t: 'تلغي طلب التجربة؟', say: 'بالطلب الحقيقي السبب يوصل للزبون، والبضاعة ترجع للمخزون.', yes: 'ألغي التجربة', no: 'خليه', bad: true, field: 'السبب', quick: WHY, need: true });
   return askText({ t: `تلغي الطلب ${o.id}؟`, say: 'السبب يوصل للزبون، والبضاعة ترجع للمخزون. الطلب الملغي ما يرجع.', yes: 'ألغي الطلب', no: 'خليه', bad: true, field: 'السبب', quick: WHY, need: true });
 }
 export interface Driver {
@@ -54,14 +67,15 @@ export function DriverPick({ o, l, set, busy }: { o: { driver: string | null; id
 export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () => void; changed: () => void }) {
   const me = useMe();
   const boss = can(me, 'orders');
-  const q = useLoad(async () => must(await db().from('orders').select(OCOLS).eq('id', id).maybeSingle()) as unknown as OrderRow | null, [id]);
+  const test = id === DRILL;
+  const q = useLoad(async () => (test ? (me.shop ? drill(me.shop.id) : null) : (must(await db().from('orders').select(OCOLS).eq('id', id).maybeSingle()) as unknown as OrderRow | null)), [id]);
   const dr = useLoad(async () => (boss ? rpc<Driver[]>('drivers') : []), [boss]);
   const [busy, run] = useAct();
   const [edit, setEdit] = useState<Record<number, number> | null>(null);
   const [memo, setMemo] = useState('');
   const o = q.d;
   useEffect(() => setMemo(o?.memo ?? ''), [o?.memo]);
-  const go = (f: () => Promise<void>, done: string): void =>
+  const go = (f: () => Promise<void>, done?: string): void =>
     void run(async () => {
       await f();
       q.again();
@@ -69,13 +83,17 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
     }, done);
   const open = o && !['done', 'cancel'].includes(o.status);
   const next = o && NEXT[o.status];
-  const isLate = !!o && o.status === 'new' && Date.now() - +new Date(o.created_at) > 36e5;
+  const isLate = !!o && !test && o.status === 'new' && Date.now() - +new Date(o.created_at) > 36e5;
   return (
     <Sheet
       title={
-        <>
-          طلب <bdi dir="ltr">{id}</bdi>
-        </>
+        test ? (
+          'طلب تجربة'
+        ) : (
+          <>
+            طلب <bdi dir="ltr">{id}</bdi>
+          </>
+        )
       }
       say={o ? `${o.data.shopName}، ${ago(o.created_at)}` : undefined}
       onClose={onClose}
@@ -94,7 +112,7 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
           ) : (
             <>
               {next ? (
-                <Btn y busy={busy} onClick={() => go(() => step(o, next[0]), `${o.id}: ${STATUS[next[0]]}`)}>
+                <Btn y busy={busy} onClick={() => go(() => step(o, next[0]), test ? undefined : `${o.id}: ${STATUS[next[0]]}`)}>
                   {next[1]}
                 </Btn>
               ) : null}
@@ -103,22 +121,32 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                 busy={busy}
                 onClick={async () => {
                   const w = await cancelIt(o);
-                  if (w) go(() => step(o, 'cancel', w), `انلغى ${o.id}`);
+                  if (w) go(() => step(o, 'cancel', w), test ? undefined : `انلغى ${o.id}`);
                 }}
               >
                 ألغي الطلب
               </Btn>
             </>
           )
+        ) : o && test ? (
+          <Btn busy={busy} onClick={() => go(async () => { await rpc('drill_start'); beat('orders'); })}>
+            عيد التجربة
+          </Btn>
         ) : null
       }
     >
       <Wait q={q}>
         {(x) =>
           x === null ? (
-            <Empty t="الطلب ما موجود" say="يمكن الرقم غلط، أو الطلب مال محل ثاني." />
+            test ? <Empty t="بعد ماكو طلب تجربة" say="تطلبه من صفحة «اليوم»." /> : <Empty t="الطلب ما موجود" say="يمكن الرقم غلط، أو الطلب مال محل ثاني." />
           ) : (
             <>
+              {test ? (
+                <section className="guide" aria-live="polite">
+                  <h3>{GUIDE[x.status][0]}</h3>
+                  <p>{GUIDE[x.status][1]}</p>
+                </section>
+              ) : null}
               <section className="osum">
                 <div>
                   <Tag s={x.status} late={isLate} />
@@ -136,8 +164,9 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                 <h3>الزبون</h3>
                 <p className="who">
                   <b>{x.data.cust.name}</b>
-                  <span dir="ltr">{showPhone(x.data.cust.phone)}</span>
+                  {x.data.cust.phone ? <span dir="ltr">{showPhone(x.data.cust.phone)}</span> : null}
                 </p>
+                {test && x.data.cust.phone ? <p className="mut">هذا رقم محلك. الاتصال يجيك إلك، مو لزبون.</p> : null}
                 <p>
                   {x.data.cust.addr}
                   {x.data.cust.floor ? `، الطابق ${x.data.cust.floor}` : ''}
@@ -147,14 +176,18 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                 </p>
                 {x.data.cust.note ? <blockquote>{x.data.cust.note}</blockquote> : null}
                 <div className="row">
-                  <a className="btn ghost sm" href={`tel:${x.data.cust.phone}`}>
-                    <Icon n="tel" />
-                    اتصل
-                  </a>
-                  <a className="btn ghost sm" href={wa(x.data.cust.phone)} target="_blank" rel="noopener noreferrer">
-                    <Icon n="chat" />
-                    واتساب
-                  </a>
+                  {x.data.cust.phone ? (
+                    <>
+                      <a className="btn ghost sm" href={`tel:${x.data.cust.phone}`}>
+                        <Icon n="tel" />
+                        اتصل
+                      </a>
+                      <a className="btn ghost sm" href={wa(x.data.cust.phone)} target="_blank" rel="noopener noreferrer">
+                        <Icon n="chat" />
+                        واتساب
+                      </a>
+                    </>
+                  ) : null}
                   <Btn className="ghost sm" i="dup" onClick={() => void run(() => copy(`${x.data.cust.name}\n${x.data.cust.phone}\n${x.data.cust.addr}${x.data.cust.floor ? `، الطابق ${x.data.cust.floor}` : ''}`), 'انّسخ العنوان')}>
                     انسخ
                   </Btn>
@@ -164,7 +197,7 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
               <section className="sec">
                 <header>
                   <h3>المواد</h3>
-                  {['new', 'ok', 'prep'].includes(x.status) && !edit ? (
+                  {!test && ['new', 'ok', 'prep'].includes(x.status) && !edit ? (
                     <button type="button" className="tx" onClick={() => setEdit(Object.fromEntries(x.data.items.map((i, n) => [n, i.q])))}>
                       مادة خلصت؟ نقّصها
                     </button>
@@ -212,6 +245,7 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                 </section>
               ) : null}
 
+              {test ? null : (
               <section className="sec">
                 <Field t="ملاحظة داخلية" say="تشوفها الإدارة والمحل بس. الزبون ما تطلعله.">
                   <textarea rows={2} maxLength={400} value={memo} onChange={(e) => setMemo(e.target.value)} />
@@ -222,6 +256,7 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                   </Btn>
                 ) : null}
               </section>
+              )}
 
               <section className="sec">
                 <header>
@@ -254,7 +289,7 @@ const Receipt = ({ o }: { o: OrderRow }) => (
     <p>
       {o.data.shopName}
       <br />
-      طلب <bdi dir="ltr">{o.id}</bdi>
+      {o.drill ? 'طلب تجربة، مو للبيع' : <>طلب <bdi dir="ltr">{o.id}</bdi></>}
       <br />
       {when(o.created_at)}
     </p>

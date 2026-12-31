@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { fmt, obj, qty, store } from '@/lib/base';
 import { plan, RULES } from '@/lib/calc';
-import { texture } from '@/lib/catalog';
-import { add, toast, useMall } from '@/lib/engine';
+import { sold, texture } from '@/lib/catalog';
+import { add, ask, toast, useMall } from '@/lib/engine';
+import { asLine } from '@/lib/quotes';
 import { Icon } from './Icon';
 
 const FLOORS: [string, string][] = [
@@ -25,8 +26,11 @@ function Calc({ t }: { t?: string }) {
   const [l, setL] = useState(5);
   const [w, setW] = useState(4);
   const [im, setIm] = useState('parq_oak');
-  const rows = useMemo(() => plan(cat, { l, w, h: 3, doors: 1, wins: 1 }, { floor: im, wall: '', ceil: '' }, RULES), [cat, l, w, im]);
-  const sum = rows.reduce((s, x) => s + x.q * x.offers[0]!.p, 0);
+  const rows = useMemo(() => plan(cat, { l, w, h: 3, doors: 1, wins: 1 }, { floor: im, wall: '', ceil: '' }, RULES, true), [cat, l, w, im]);
+  const have = rows.filter((x) => sold(x.offers[0]!));
+  /* الأرضية نفسها ما عند أي محل: الكمية تنحسب، والسعر يجي بالتسعيرة */
+  const bare = !rows[0] || !sold(rows[0].offers[0]!);
+  const sum = have.reduce((s, x) => s + x.q * x.offers[0]!.p, 0);
   const side = (t: string, v: number, max: number, set: (n: number) => void) => (
     <label>
       <span>{t}</span>
@@ -67,20 +71,23 @@ function Calc({ t }: { t?: string }) {
           <small>تحتاج، ويا {RULES.waste}% هدر للقص</small>
           <b>{qty(rows[0]?.q ?? 0, rows[0]?.offers[0]?.u ?? 'م²')}</b>
           <small>
-            {fmt(sum)} د.ع{rows.length > 1 ? '، ويا مواد تركيبها' : ''}
+            {bare ? 'ومواد تركيبها محسوبة وياها' : `${fmt(sum)} د.ع${have.length > 1 ? '، ويا مواد تركيبها' : ''}`}
           </small>
         </p>
         <button
           type="button"
           className="btn y"
-          disabled={!rows.length}
           onClick={() => {
-            for (const x of rows) add(x.offers[0]!.id, x.q, true);
+            if (bare) {
+              ask({ size: l * w, lines: rows.map((x) => asLine(x.offers[0]!, x.q)) });
+              return router.push('/quote/?new=1');
+            }
+            for (const x of have) add(x.offers[0]!.id, x.q, true);
             toast('الأرضية ومواد تركيبها صارت بالسلة', { label: 'افتح السلة', run: () => router.push('/cart/') });
           }}
         >
-          <Icon n="cart" />
-          أضف الكمية للسلة
+          {bare ? null : <Icon n="cart" />}
+          {bare ? 'خلي المحلات تسعّرها' : 'أضف الكمية للسلة'}
         </button>
         <button
           type="button"

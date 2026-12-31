@@ -8,8 +8,9 @@ import { Icon } from './Icon';
 import { Cash, Ship, ShopRate } from './Trust';
 
 export function Cart() {
-  const { cfg } = useMall();
+  const { cfg, home, mode } = useMall();
   const g = byShop();
+  if (!g.length && mode === 'wait' && home.spaces.length) return <p className="load">تنفتح السلة…</p>;
   if (!g.length) return <Empty title="سلتك فارغة" text="افتح السوق أو المحلات، وأي شي يعجبك ضيفه هنا." />;
   const sub = g.reduce((a, b) => a + b.sub, 0);
   const fee = g.reduce((a, b) => a + b.shop.fee, 0);

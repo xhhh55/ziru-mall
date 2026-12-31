@@ -63,13 +63,20 @@ export interface OrderRow {
   hist: { s: Status; t: number }[];
   created_at: string;
   data: { shopName: string; items: OrderLine[]; fee: number; total: number; cust: Customer; why?: string; edited?: boolean };
+  /** طلب تجربة: من جدوله الخاص، وبنفس شكل الطلب حتى تطلع نفس الشاشة */
+  drill?: true;
+}
+export const DRILL = 'drill';
+export async function drill(sid: string): Promise<OrderRow | null> {
+  const d = must(await db().from('drills').select('shop_id,status,hist,data,created_at').eq('shop_id', sid).maybeSingle()) as Pick<OrderRow, 'shop_id' | 'status' | 'hist' | 'data' | 'created_at'> | null;
+  return d && { ...d, id: DRILL, sector: null, driver: null, drv: null, given_at: null, cash: null, settled_at: null, issue: '', memo: '', drill: true };
 }
 export const OCOLS = 'id,shop_id,status,sector,driver,drv,given_at,cash,settled_at,issue,memo,hist,created_at,data';
 export const STATUS: Record<Status, string> = { new: 'جديد', ok: 'مقبول', prep: 'يتجهّز', ship: 'بالطريق', done: 'وصل', cancel: 'ملغي' };
 /** شنو الخطوة الجاية، وشنو ينكتب على زرها */
 export const NEXT: Partial<Record<Status, [Status, string]>> = { new: ['ok', 'اقبل الطلب'], ok: ['prep', 'ابدأ التجهيز'], prep: ['ship', 'طلع بالطريق'], ship: ['done', 'وصل للزبون'] };
 export const SLOT: Record<Customer['slot'], string> = { '': 'أي وقت', am: 'الصبح', pm: 'العصر', ev: 'المسا' };
-export const late = (o: OrderRow): boolean => o.status === 'new' && Date.now() - +new Date(o.created_at) > 36e5;
+export const late = (o: OrderRow): boolean => !o.drill && o.status === 'new' && Date.now() - +new Date(o.created_at) > 36e5;
 export const wa = (p: string): string => `https://wa.me/${p.replace(/\D/g, '').replace(/^0/, '964')}`;
 
 /** قيمة بحث تدخل بفلتر PostgREST: الفواصل والأقواس تنشال حتى ما تغيّر معنى الفلتر */

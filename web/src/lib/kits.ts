@@ -1,6 +1,6 @@
 // قائمة تجهيز لكل مكان: التشطيب محسوب على المساحة بمعدلات الحاسبة، والقطع بعدد يناسبها
 import { plan, RULES } from './calc';
-import type { Catalog } from './catalog';
+import { kind, type Catalog } from './catalog';
 import type { Offer, SpaceKey } from './types';
 
 /** القطعة، أقل عدد، وكل كم متر مربع تزيد وحدة */
@@ -320,20 +320,20 @@ export interface KitRow {
   x: Offer;
   q: number;
 }
-/** الأرخص من كل مادة موجودة. اللي ما عند أي محل ما ينكتب */
+/** الأرخص من كل مادة. اللي ما عند أي محل ينكتب اسمه وكميته بلا سعر، حتى المحلات تسعّره */
 export function kit(cat: Catalog, k: SpaceKey, m: number): { base: KitRow[]; pieces: KitRow[] } {
   const c = KITS[k];
   if (!c) return { base: [], pieces: [] };
   /* الفراغ على نسبة 4 على 3، بباب وشباك، وارتفاع 3 متر */
   const l = Math.sqrt((m * 4) / 3);
-  const base = plan(cat, { l, w: m / l, h: 3, doors: 1, wins: Math.max(1, Math.round(m / 25)) }, { floor: c.floor, wall: c.wall, ceil: c.ceil }, RULES).map((r) => ({
+  const base = plan(cat, { l, w: m / l, h: 3, doors: 1, wins: Math.max(1, Math.round(m / 25)) }, { floor: c.floor, wall: c.wall, ceil: c.ceil }, RULES, true).map((r) => ({
     key: r.key,
     why: r.why,
     x: r.offers[0]!,
     q: r.q,
   }));
   const pieces = c.l.flatMap(([im, n, per]): KitRow[] => {
-    const x = cat.items.filter((i) => i.im === im && i.st !== 0).sort((a, b) => a.p - b.p)[0];
+    const x = kind(cat, im);
     return x ? [{ key: im, why: '', x, q: per ? Math.max(n, Math.round(m / per)) : n }] : [];
   });
   return { base, pieces };

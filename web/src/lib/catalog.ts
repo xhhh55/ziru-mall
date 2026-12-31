@@ -156,6 +156,12 @@ export const SAMPLES: Shop[] = raw.shops.map((s, j) => ({
 export interface Catalog {
   shops: Shop[];
   items: Offer[];
+  /** الأقسام اللي بيها بضاعة هسه، وكل قسم بفروعه اللي بيها بضاعة بس */
+  groups: Group[];
+  /** الأماكن اللي إلها بضاعة */
+  spaces: Set<SpaceKey>;
+  /** أكو مادة نازل سعرها */
+  off: boolean;
   byId: Map<string, Offer>;
   /** نفس المادة عند كل المحلات، من الأقل سعراً */
   same: (x: Offer) => Offer[];
@@ -176,8 +182,26 @@ export function build(live: Shop[], hideSamples: boolean): Catalog {
     else groups.set(key(x), [x]);
   }
   for (const g of groups.values()) g.sort((a, b) => a.p - b.p);
-  return { shops, items, byId: new Map(items.map((x) => [x.id, x])), same: (x) => groups.get(key(x)) ?? [x] };
+  const ds = new Set(items.map((x) => x.d));
+  return {
+    shops,
+    items,
+    /* قبل ما توصل البضاعة كل الأقسام تبين، وبعدها اللي بيها بضاعة بس */
+    groups: items.length ? GROUPS.map((g) => ({ ...g, l: g.l.filter((d) => ds.has(d)) })).filter((g) => g.l.length) : GROUPS,
+    spaces: new Set((Object.keys(SPACES) as SpaceKey[]).filter((k) => !items.length || items.some((x) => inSpace(x, k)))),
+    off: items.some((x) => !!x.w && x.w > x.p),
+    byId: new Map(items.map((x) => [x.id, x])),
+    same: (x) => groups.get(key(x)) ?? [x],
+  };
 }
+
+/** صنف ما عند أي محل هسه: اسمه ووحدته وقسمه بس، حتى ينكتب بالتسعيرة. بلا سعر وبلا محل */
+const NOSHOP: Shop = { id: '', name: '', area: '', phone: '', hours: '', fee: 0, min: 0, created: 0, sample: true, items: [] };
+const KIND = new Map<string, Offer>();
+for (const s of SAMPLES) for (const { n, d, u, im } of s.items) if (im && !KIND.has(im)) KIND.set(im, { id: `x-${im}`, n, d, p: 0, u, im, ph: null, shop: NOSHOP });
+export const sold = (x: Offer): boolean => x.shop !== NOSHOP;
+/** الأرخص من هذا الصنف، وإذا ماكو يرجع اسمه بس */
+export const kind = (cat: Catalog, im: string): Offer | undefined => cat.items.filter((x) => x.im === im && x.st !== 0).sort((a, b) => a.p - b.p)[0] ?? KIND.get(im);
 
 /** نفس المواد من هاي القائمة بس (بعد الفلترة): كل مادة مرة وحدة وبأقل سعر بيها */
 export function lowest(cat: Catalog, list: Offer[]): Offer[] {
