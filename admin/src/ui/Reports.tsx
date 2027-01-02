@@ -8,6 +8,7 @@ import { bday, excel, shops } from '~/lib/data';
 import { rpc } from '~/lib/db';
 import { Btn, Head, Money, Seg, Wait } from './kit';
 import { Days, Ranks, type Day } from './Chart';
+import { Visits } from './Visits';
 import { sectorName } from './Order';
 
 interface Row {
@@ -200,6 +201,7 @@ export function Reports() {
           </div>
         )}
       </Wait>
+      <Visits a={a} b={b} shop={shop} />
     </>
   );
 }

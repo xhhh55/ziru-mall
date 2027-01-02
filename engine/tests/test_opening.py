@@ -6,7 +6,7 @@ from typing import Any
 
 import psycopg
 import pytest
-from conftest import C1, OWNER, V1, V2, World
+from conftest import C1, OWNER, V1, V2, World, claims
 from psycopg.rows import dict_row
 
 STAFF = "00000000-0000-0000-0000-0000000000d7"
@@ -21,7 +21,7 @@ def do(w: World) -> Iterator[Do]:
     def run(user: str | None, q: str, *a: Any, bad: str | None = None) -> Any:
         try:
             with psycopg.connect(w.pg, row_factory=dict_row) as c:
-                c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps({"sub": user} if user else {}),))
+                c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims(user)),))
                 c.execute("set local role " + ("authenticated" if user else "anon"))  # type: ignore[arg-type]
                 rows = c.execute(q, list(a)).fetchall()  # type: ignore[arg-type]
         except psycopg.Error as e:

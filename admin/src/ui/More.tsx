@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { fmt, showPhone, when } from '@/lib/base';
+import { cnt, fmt, showPhone, when } from '@/lib/base';
 import { can, leave, PERMS, readAll, setSound, soundOn, useAct, useApp, useLate, useLoad, useMe, ding, type Note, type Perm, type Role } from '~/lib/app';
-import { ago, bday, DRILL, excel, save, wa } from '~/lib/data';
+import { ago, bday, DRILL, excel, wa } from '~/lib/data';
 import { accounts, db, must, Oops, rpc } from '~/lib/db';
+import { guard, same } from '~/lib/guard';
 import { ask, askText, Btn, Empty, Field, Head, Money, Pager, Seek, Seg, Sheet, Switch, Wait } from './kit';
-import { login, Secret } from './Login';
+import { bareSay, Safe } from './Guard';
+import { Secret } from './Login';
 import { Pass, type NewPass } from './Pass';
 import { Icon } from './Icon';
 import { pushOff, pushOn, pushState, type PushState } from '~/lib/push';
@@ -221,6 +223,7 @@ interface Mate {
   perms: Perm[];
   active: boolean;
   seen: string | null;
+  mfa: boolean;
 }
 export function Team() {
   const sp = useSearchParams();
@@ -231,6 +234,8 @@ export function Team() {
   const [pass, setPass] = useState<NewPass | null>(null);
   const q = useLoad(async () => (await accounts<{ team: Mate[] }>({ do: 'team' })).team, [v.shops]);
   const nm = useLoad(async () => new Map((must(await db().from('shops').select('id,name')) as { id: string; name: string }[]).map((s) => [s.id, s.name])), [v.shops]);
+  const g = useLoad(guard, []);
+  const [busy, run] = useAct();
   const go = (x: string | null): void => router.replace(x ? `/team/?add=${x}` : '/team/', { scroll: false });
   const list = (role: Role, t: string, none: string, l: Mate[]) => {
     const m = l.filter((x) => x.role === role);
@@ -242,17 +247,20 @@ export function Team() {
             {m.map((x) => (
               <li key={x.user_id} data-off={!x.active || undefined}>
                 <div className="nm">
-                  {role === 'owner' || role === 'vendor' ? (
-                    <b>{role === 'vendor' ? (nm.d?.get(x.shop_id ?? '') ?? 'محل') : x.name || 'إنت'}</b>
+                  {role === 'owner' ? (
+                    <b>{x.name || 'إنت'}</b>
                   ) : (
-                    <button type="button" className="cover" onClick={() => setOne(x)}>
-                      {x.name}
+                    <button type="button" className="cover" onClick={() => setOne({ ...x, name: role === 'vendor' ? (nm.d?.get(x.shop_id ?? '') ?? 'محل') : x.name })}>
+                      {role === 'vendor' ? (nm.d?.get(x.shop_id ?? '') ?? 'محل') : x.name}
                     </button>
                   )}
                   <small dir="ltr">{x.email}</small>
                 </div>
                 <small>{role === 'staff' ? x.perms.map((p) => PERMS[p][0]).join('، ') : role === 'driver' ? <bdi dir="ltr">{showPhone(x.phone)}</bdi> : ''}</small>
-                <small>{x.active ? (x.seen ? `دخل ${ago(x.seen)}` : 'بعد ما دخل') : 'موقوف'}</small>
+                <small>
+                  {x.active ? (x.seen ? `دخل ${ago(x.seen)}` : 'بعد ما دخل') : 'موقوف'}
+                  {x.mfa ? <small>بخطوتين</small> : null}
+                </small>
               </li>
             ))}
           </ul>
@@ -277,15 +285,59 @@ export function Team() {
           <>
             {list('owner', 'صاحب السوق', '', l)}
             {list('staff', 'الموظفين', 'بعد ماكو موظفين. ضيف واحد للدعم أو للطلبات، وحدد شنو يشوف.', l)}
+            {g.d && l.some((x) => x.role === 'staff') ? (
+              <div className="fld must" data-row>
+                <span>
+                  كل موظف يدخل بخطوتين
+                  <small>{g.d.mfa ? (g.d.must ? bareSay(g.d.bare ?? []) : 'كلمة السر وكود من موبايله. اللي ما يشغّله ما يشوف شي من اللوحة.') : 'شغّله على حسابك أول، من «حسابي».'}</small>
+                </span>
+                <Switch on={!!g.d.must} busy={busy || (!g.d.mfa && !g.d.must)} label="كل موظف يدخل بخطوتين" set={(on) => void (async () => {
+                  if (on && g.d!.bare!.length && !(await ask({ t: 'تلزم كل الموظفين؟', say: `${g.d!.bare!.join('، ')}: اللوحة تطلب منهم يشغّلون الكود قبل ما يكملون شغلهم.`, yes: 'ألزمهم' }))) return;
+                  await run(async () => { await rpc('guard_must', { on_: on }); g.again(); }, on ? 'صار إلزامي على الموظفين' : 'ما عاد إلزامي');
+                })()} />
+              </div>
+            ) : null}
             {list('driver', 'السواق', 'بعد ماكو سواق.', l)}
             {list('vendor', 'أصحاب المحلات', 'حساب المحل ينفتح من صفحة المحلات.', l)}
           </>
         )}
       </Wait>
       {add === 'staff' || add === 'driver' ? <MateSheet key={add} role={add} m={null} onClose={() => go(null)} done={(p) => { go(null); q.again(); if (p) setPass(p); }} /> : null}
-      {one ? <MateSheet key={one.user_id} role={one.role as 'staff'} m={one} onClose={() => setOne(null)} done={(p) => { setOne(null); q.again(); if (p) setPass(p); }} /> : null}
+      {one?.role === 'vendor' ? <ShopKeys m={one} onClose={() => setOne(null)} done={() => { setOne(null); q.again(); }} /> : one ? <MateSheet key={one.user_id} role={one.role as 'staff'} m={one} onClose={() => setOne(null)} done={(p) => { setOne(null); q.again(); if (p) setPass(p); }} /> : null}
       {pass ? <Pass p={pass} onClose={() => setPass(null)} /> : null}
     </>
+  );
+}
+/** ضاع موبايله: نطلّعه من كل الأجهزة، أو نشيل عنه الخطوة الثانية حتى يشغّلها على الجديد */
+function Lost({ m, done, busy, run }: { m: Mate; done: () => void; busy: boolean; run: (f: () => Promise<void>, ok?: string) => Promise<boolean> }) {
+  return (
+    <>
+      <Btn className="ghost sm" busy={busy} onClick={async () => { if (await ask({ t: `تطلّع ${m.name} من كل الأجهزة؟`, say: 'إذا ضاع موبايله أو بقى داخل بمكان ما يعرفه. يرجع يدخل بكلمة السر.', yes: 'طلّعه' })) void run(async () => { await rpc('kick_mate', { who: m.user_id }); done(); }, 'طلع من كل الأجهزة'); }}>
+        طلّعه من أجهزته
+      </Btn>
+      {m.mfa ? (
+        <Btn className="ghost sm" busy={busy} onClick={async () => { if (await ask({ t: `تشيل الخطوة الثانية عن ${m.name}؟`, say: 'تأكد إنه هو اللي يخابرك، صوته لو شوفه. يدخل بكلمة السر وحدها ويشغّلها على موبايله الجديد.', yes: 'شيلها', bad: true })) void run(async () => { await accounts({ do: 'unlock', id: m.user_id }); done(); }, 'انشالت. خليه يدخل ويشغّلها من جديد'); }}>
+          ضاع موبايله وما عنده رموز
+        </Btn>
+      ) : null}
+    </>
+  );
+}
+function ShopKeys({ m, onClose, done }: { m: Mate; onClose: () => void; done: () => void }) {
+  const [busy, run] = useAct();
+  return (
+    <Sheet title={m.name} say={<bdi dir="ltr">{m.email}</bdi>} onClose={onClose}>
+      <section>
+        <p>{m.seen ? `آخر دخول ${ago(m.seen)}` : 'بعد ما دخل للوحة'}{m.mfa ? '، ويدخل بخطوتين.' : '.'}</p>
+        <p className="mut">كلمة السر ومعلومات المحل من صفحة المحل نفسه.</p>
+        <div className="row">
+          <Link className="btn ghost sm" href={`/shops/?id=${m.shop_id}`}>
+            صفحة المحل
+          </Link>
+          <Lost m={m} done={done} busy={busy} run={run} />
+        </div>
+      </section>
+    </Sheet>
   );
 }
 function MateSheet({ role, m, onClose, done }: { role: 'staff' | 'driver'; m: Mate | null; onClose: () => void; done: (p: NewPass | null) => void }) {
@@ -355,9 +407,10 @@ function MateSheet({ role, m, onClose, done }: { role: 'staff' | 'driver'; m: Ma
       {m ? (
         <section className="sec">
           <div className="row">
-            <Btn className="ghost sm" busy={busy} onClick={async () => { if (await ask({ t: 'تطلع كلمة سر جديدة؟', say: 'القديمة توگف.', yes: 'طلّعها' })) void run(async () => { const r = await accounts<{ password: string }>({ do: 'reset', id: m.user_id }); done({ who: m.name, email: m.email, password: r.password, ...phone }); }); }}>
+            <Btn className="ghost sm" busy={busy} onClick={async () => { if (await ask({ t: 'تطلع كلمة سر جديدة؟', say: 'القديمة توگف، ويطلع من كل أجهزته.', yes: 'طلّعها' })) void run(async () => { const r = await accounts<{ password: string }>({ do: 'reset', id: m.user_id }); done({ who: m.name, email: m.email, password: r.password, ...phone }); }); }}>
               كلمة سر جديدة
             </Btn>
+            <Lost m={m} done={() => done(null)} busy={busy} run={run} />
             <Btn className="ghost sm" busy={busy} onClick={async () => { if (!m.active || (await ask({ t: `توگف ${m.name}؟`, say: 'ما يكدر يدخل ولا يشوف شي لحد ما ترجّعه.', yes: 'وگفه', bad: true }))) void run(async () => { await accounts({ do: 'edit', id: m.user_id, active: !m.active }); done(null); }, m.active ? 'توگف الحساب' : 'رجع الحساب'); }}>
               {m.active ? 'وگفه' : 'رجّعه'}
             </Btn>
@@ -402,6 +455,15 @@ const ACT: Record<string, string> = {
   'team.reset': 'طلّع كلمة سر',
   'me.reset': 'بدّل كلمة سره',
   'team.remove': 'حذف حساب',
+  'team.kick': 'طلّع حساب من أجهزته',
+  'team.unlock': 'شال الخطوة الثانية عن حساب',
+  'guard.must': 'غيّر إلزام الدخول بخطوتين',
+  'me.login': 'دخل من جهاز جديد',
+  'me.mfa': 'شغّل الدخول بخطوتين',
+  'me.mfa_off': 'طفّى الدخول بخطوتين',
+  'me.spares': 'طلّع رموز احتياط جديدة',
+  'me.spare': 'دخل برمز احتياط',
+  'me.kick': 'طلّع أجهزة من حسابه',
   'money.cut': 'غيّر عمولة',
   'money.pay': 'كتب دفعة محل',
   'money.fix': 'صحّح حساب محل',
@@ -417,7 +479,6 @@ export function Log() {
   const me = useMe();
   const [at, setAt] = useState(0);
   const [k, setK] = useState('');
-  const [busy, run] = useAct();
   const q = useLoad(async () => {
     let r = db().from('audit').select('id,at,who,act,ref,info', { count: 'exact' }).order('id', { ascending: false }).range(at * 50, at * 50 + 49);
     if (k) r = r.like('act', `${k}.%`);
@@ -427,11 +488,7 @@ export function Log() {
   }, [at, k]);
   return (
     <>
-      <Head t="السجل" say="منو سوى شنو ومتى. ما ينمسح ولا يتعدل، ويبقى سنة.">
-        <Btn className="ghost" i="save" busy={busy} onClick={() => void run(async () => { save(`ziru-backup-${bday()}.json`, new Blob([JSON.stringify(await rpc('export_all'))], { type: 'application/json' })); await rpc('did', { k: 'backup' }).catch(() => undefined); }, 'نزلت نسخة كاملة')}>
-          نسخة احتياطية
-        </Btn>
-      </Head>
+      <Head t="السجل" say="منو سوى شنو ومتى. ما ينمسح ولا يتعدل، ويبقى سنة." />
       <Seg
         l={[
           ['', 'الكل'],
@@ -443,6 +500,7 @@ export function Log() {
           ['product', 'المنتجات'],
           ['shop', 'المحلات'],
           ['team', 'الحسابات'],
+          ['me', 'الدخول'],
         ]}
         v={k}
         set={(x) => { setAt(0); setK(x); }}
@@ -458,7 +516,7 @@ export function Log() {
                     <b>{x.who === me.email ? 'إنت' : x.who || 'النظام'}</b>
                     <span>
                       {ACT[x.act] ?? x.act}
-                      <small>{x.act.startsWith('order') || x.act.startsWith('return') || x.act.startsWith('coupon') ? <bdi dir="ltr">{x.ref}</bdi> : null} {x.act === 'shop.edit' || x.act === 'product.bulk' ? '' : x.act === 'product.import' ? x.info.replace(/^(\d+)\/(\d+)$/, '$1 جديدة، $2 تحدّثت') : x.info}</small>
+                      <small>{x.act.startsWith('order') || x.act.startsWith('return') || x.act.startsWith('coupon') ? <bdi dir="ltr">{x.ref}</bdi> : null} {['shop.edit', 'product.bulk', 'me.mfa', 'me.mfa_off', 'me.spares', 'me.spare'].includes(x.act) ? '' : x.act === 'guard.must' ? (x.ref === 'on' ? 'شغّله' : 'طفّاه') : x.act === 'me.kick' ? cnt(Number(x.info), 'جهاز واحد', 'جهازين', 'أجهزة', 'جهاز') : x.act === 'product.import' ? x.info.replace(/^(\d+)\/(\d+)$/, '$1 جديدة، $2 تحدّثت') : x.info}</small>
                     </span>
                     <time>{when(x.at)}</time>
                   </li>
@@ -477,6 +535,7 @@ export function Log() {
 
 /* ---------- الإشعارات ---------- */
 const to = (n: Note, role: Role): string => {
+  if (n.kind === 'guard') return n.ref === 'me' ? '/me/' : '/watch/';
   if (role === 'driver') return '/';
   if (['order', 'status', 'cancel', 'drive'].includes(n.kind)) return `/orders/?id=${n.ref}`;
   if (n.kind === 'drill') return n.ref === DRILL ? `/orders/?id=${DRILL}` : '/';
@@ -538,6 +597,7 @@ export function Mine() {
   const [snd, setSnd] = useState(true);
   const [old, setOld] = useState('');
   const [a, setA] = useState('');
+  const [k, setK] = useState(0);
   const [busy, run] = useAct();
   useEffect(() => {
     setSnd(soundOn());
@@ -567,6 +627,7 @@ export function Mine() {
             <Switch on={snd} label="صوت الطلب الجديد" set={(on) => { setSnd(on); setSound(on); if (on) ding(); }} />
           </div>
         </section>
+        <Safe key={k} />
         {me.role === 'staff' ? (
           <section className="sec">
             <h3>صلاحيتك</h3>
@@ -579,13 +640,12 @@ export function Mine() {
             e.preventDefault();
             void run(async () => {
               /* نتأكد من القديمة حتى واحد لقى الجهاز مفتوح ما يغيّرها */
-              await login(me.email, old).catch(() => {
-                throw new Oops('كلمة السر الحالية غلط');
-              });
+              if (!(await same(me.email, old))) throw new Oops('كلمة السر الحالية غلط');
               const { error } = await db().auth.updateUser({ password: a });
-              if (error) throw error.code === 'same_password' ? new Oops('هاي نفس القديمة') : new Error('password');
+              if (error) throw error.code === 'same_password' ? new Oops('هاي نفس القديمة') : error.code === 'reauthentication_needed' ? new Oops('صارلك هواي داخل. اطلع وادخل من جديد، وبعدين غيّرها') : new Error('password');
               await rpc('did', { k: 'pass' }).catch(() => undefined);
-              await db().auth.signOut({ scope: 'others' });
+              await rpc('kick');
+              setK((x) => x + 1);
               setOld('');
               setA('');
             }, 'تغيّرت كلمة السر، وطلعت من باقي الأجهزة');

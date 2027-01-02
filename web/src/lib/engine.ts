@@ -3,6 +3,7 @@
 // أسماء الخزن نفس الاستوديو (tsh_*) حتى السلة والحساب والتصاميم تبقى وحدة بين الصفحتين
 import { useSyncExternalStore } from 'react';
 import { HOUSE_ADS } from './ads';
+import { report } from './oops';
 import { arr, latin, num, obj, store, str, uid } from './base';
 import { build, cleanShop, guessSpace, isDept, isSpace, setDepts, SPACES, type Catalog } from './catalog';
 import { cleanConfig, hrefOf, isSector, type Config, type SectorKey } from './config';
@@ -662,6 +663,8 @@ export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, 
     } catch (e) {
       console.warn(e);
       out.why = e instanceof Error ? e.message : '';
+      /* الأجوبة المعروفة كلمة وحدة (نفد، تغيّر السعر). غيرها خلل، وهذا أهم مكان نعرف بيه */
+      if (!/^[a-z_]{2,16}$/.test(out.why)) report(e, 'checkout');
       out.bad.push(g.shop.name);
     }
   }

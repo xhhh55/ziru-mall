@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type De
 import { store } from '@/lib/base';
 import { siteAll } from './data';
 import { db, must, rpc, say } from './db';
+import { device } from './guard';
 
 export type Role = 'owner' | 'staff' | 'vendor' | 'driver';
 export type Perm = 'orders' | 'catalog' | 'site' | 'support' | 'reports';
@@ -21,8 +22,10 @@ export interface Me {
   phone: string;
   perms: Perm[];
   shop?: { id: string; name: string; live: boolean };
+  /** مشغّل الدخول بخطوتين */
+  mfa: boolean;
   /** عدّادات: شكو ينتظر */
-  n: Partial<Record<'new' | 'open' | 'late' | 'wait' | 'issue' | 'today' | 'sales' | 'low' | 'hidden' | 'products' | 'shops' | 'demo' | 'joins' | 'tickets' | 'todo' | 'out' | 'held' | 'quotes' | 'drill' | 'rets' | 'back', number>>;
+  n: Partial<Record<'new' | 'open' | 'late' | 'wait' | 'issue' | 'today' | 'sales' | 'low' | 'hidden' | 'products' | 'shops' | 'demo' | 'joins' | 'tickets' | 'todo' | 'out' | 'held' | 'quotes' | 'drill' | 'rets' | 'back' | 'sick', number>>;
 }
 export interface Note {
   id: number;
@@ -35,8 +38,8 @@ export interface Note {
 }
 export type Beat = 'orders' | 'quotes' | 'tickets' | 'products' | 'shops' | 'notes' | 'site';
 interface State {
-  /** wait: قبل ما نعرف. out: لازم يدخل. in: داخل. off: ماكو نت. none: حساب بلا صلاحية */
-  st: 'wait' | 'out' | 'in' | 'off' | 'none';
+  /** wait: قبل ما نعرف. out: لازم يدخل. in: داخل. off: ماكو نت. none: حساب بلا صلاحية. step: ينتظر كود الخطوة الثانية. enroll: لازم يشغّلها */
+  st: 'wait' | 'out' | 'in' | 'off' | 'none' | 'step' | 'enroll';
   me: Me | null;
   notes: Note[];
   /** ينزاد من يتغير جدوله، فكل صفحة تعيد قراءتها */
@@ -64,7 +67,10 @@ export const can = (me: Me, p: Perm): boolean => me.role === 'owner' || (me.role
 
 let tid = 0;
 export const toast = (t: string, undo?: () => void): void => set({ toast: { id: ++tid, t, ...(undo ? { undo } : {}) } });
-export const fail = (e: unknown): void => set({ toast: { id: ++tid, t: say(e), bad: true } });
+export const fail = (e: unknown): void => {
+  set({ toast: { id: ++tid, t: say(e), bad: true } });
+  doubt(e);
+};
 export const hush = (): void => set({ toast: null });
 
 let bt: ReturnType<typeof setTimeout> | undefined;
@@ -78,8 +84,30 @@ export function beat(...k: Beat[]): void {
 }
 async function desk(): Promise<void> {
   if (S.st !== 'in') return;
-  const [me] = await Promise.all([rpc<Me>('desk'), pull()]);
-  set({ me });
+  const [me] = await Promise.all([who(), pull()]);
+  if (me) set({ me });
+}
+/** الخادم يجاوب بالصلاحية، أو بشنو ناقص: خطوة ثانية، أو هذا الجهاز انطلع */
+async function who(): Promise<Me | null> {
+  const r = await rpc<Me | { gate: 'step' | 'enroll' | 'out' }>('desk', { dev: device() });
+  if (!('gate' in r)) return r;
+  if (r.gate === 'out') {
+    const was = S.st === 'in';
+    await db().auth.signOut({ scope: 'local' });
+    if (was) set({ toast: { id: ++tid, t: say(new Error('out')), bad: true } });
+  } else {
+    deaf();
+    set({ st: r.gate, me: null, notes: [] });
+  }
+  return null;
+}
+let asked = 0;
+/** انرفض شي المفروض مسموح: يمكن الجهاز انطرد أو تغيّرت صلاحيته. نسأل مرة بدل ما ننتظر الدقيقة */
+function doubt(e: unknown): void {
+  const m = e && typeof e === 'object' && 'message' in e ? String(e.message) : '';
+  if (S.st !== 'in' || !['denied', 'step', 'out', 'enroll'].includes(m) || Date.now() - asked < 5000) return;
+  asked = Date.now();
+  void desk().catch(() => undefined);
 }
 async function pull(): Promise<void> {
   const l = must(await db().from('notifications').select('id,kind,ref,title,body,read,created_at').order('id', { ascending: false }).limit(60)) as Note[];
@@ -127,7 +155,7 @@ export function start(): void {
   db().auth.onAuthStateChange((e, s) => {
     if (e === 'SIGNED_OUT' || !s) {
       if (S.st !== 'out') {
-        void db().removeAllChannels();
+        deaf();
         set({ st: 'out', me: null, notes: [] });
       }
     } else if ((e === 'INITIAL_SESSION' || e === 'SIGNED_IN') && S.st !== 'in') setTimeout(() => void enter(), 0);
@@ -136,10 +164,13 @@ export function start(): void {
 export async function enter(): Promise<void> {
   try {
     /* الأقسام المضافة لازم تنعرف قبل أول شاشة. إذا ما وصلت نكمل بالأصلية */
-    const [me] = await Promise.all([rpc<Me>('desk'), siteAll().catch(() => null)]);
+    const [me] = await Promise.all([who(), siteAll().catch(() => null)]);
+    if (!me) return;
     set({ st: 'in', me });
     await pull();
     listen();
+    /* الإشعار مربوط بالجلسة: جلسة جديدة على نفس الجهاز تاخذ اشتراكه */
+    void import('./push').then((x) => x.pushKeep()).catch(() => undefined);
   } catch (e) {
     const m = e && typeof e === 'object' && 'message' in e ? String(e.message) : '';
     set({ st: m === 'denied' ? 'none' : 'off' });
@@ -151,10 +182,19 @@ export const leave = async (): Promise<void> => {
   await db().auth.signOut({ scope: 'local' });
   location.assign(process.env.NEXT_PUBLIC_PANEL + '/');
 };
-let on = false;
+let live = false;
+let wired = false;
+const all = (): void => {
+  if (!document.hidden && S.st === 'in') beat('orders', 'quotes', 'tickets', 'notes');
+};
+/** طلع من الحساب: البث يوگف، ويرجع من يدخل مرة ثانية بنفس الصفحة */
+function deaf(): void {
+  live = false;
+  void db().removeAllChannels();
+}
 function listen(): void {
-  if (on) return;
-  on = true;
+  if (live) return;
+  live = true;
   const ch = db().channel('panel');
   const T: [string, Beat][] = [
     ['orders', 'orders'],
@@ -171,14 +211,13 @@ function listen(): void {
     toast(x.title);
     if (['order', 'drive', 'ticket', 'cancel', 'quote', 'drill', 'return'].includes(x.kind)) ding();
   });
-  const all = (): void => {
-    if (!document.hidden && S.st === 'in') beat('orders', 'quotes', 'tickets', 'notes');
-  };
   /* أول ما يتصل البث، أو يرجع بعد انقطاع: اللي صار قبله ما يوصل، فنسأل عنه */
   ch.subscribe((st) => {
     if (st === 'SUBSCRIBED') all();
   });
   /* إذا انقطع البث: كل دقيقة، وأول ما يرجع للصفحة */
+  if (wired) return;
+  wired = true;
   setInterval(all, 60_000);
   addEventListener('visibilitychange', all);
   addEventListener('online', all);
@@ -202,7 +241,11 @@ export function useLoad<T>(f: () => Promise<T>, deps: DependencyList): Load<T> {
     setR((x) => ({ ...x, busy: true }));
     fn.current().then(
       (d) => live && setR({ d, err: '', busy: false }),
-      (e: unknown) => live && setR((x) => ({ d: x.d, err: say(e), busy: false })),
+      (e: unknown) => {
+        if (!live) return;
+        setR((x) => ({ d: x.d, err: say(e), busy: false }));
+        doubt(e);
+      },
     );
     return () => {
       live = false;

@@ -77,12 +77,16 @@ class Keys:
 class User:
     id: str
     exp: float
+    sid: str | None
+    aal: str
 
 
 @dataclass(frozen=True, slots=True)
 class Staff:
     id: str
     exp: float
+    sid: str | None
+    aal: str
     owner: bool
     shop: str | None
 
@@ -120,11 +124,12 @@ async def maybe_user(req: Request, authorization: Annotated[str | None, Header()
     c = await keys.read(t)
     try:
         uid = str(UUID(str(c["sub"])))
+        sid = str(UUID(str(c["session_id"]))) if c.get("session_id") else None
     except ValueError as e:
         raise Fail("auth") from e
     if c.get("role") != "authenticated":
         raise Fail("auth")
-    return User(uid, float(c["exp"]))
+    return User(uid, float(c["exp"]), sid, "aal2" if c.get("aal") == "aal2" else "aal1")
 
 
 MaybeUser = Annotated[User | None, Depends(maybe_user)]
@@ -141,11 +146,12 @@ NeedUser = Annotated[User, Depends(need_user)]
 
 async def need_staff(req: Request, u: NeedUser) -> Staff:
     db: Db = req.app.state.db
-    async with db.acting(u.id, ip_of(req)) as c:
+    # القاعدة تخفي العضوية إذا الجلسة مطرودة أو ناقصة الخطوة الثانية
+    async with db.acting(u, ip_of(req)) as c:
         m = await one(c, "select role, shop_id from public.members where user_id = %s", u.id)
     if m is None:
         raise Fail("denied")
-    return Staff(u.id, u.exp, m["role"] == "owner", m["shop_id"])
+    return Staff(u.id, u.exp, u.sid, u.aal, m["role"] == "owner", m["shop_id"])
 
 
 NeedStaff = Annotated[Staff, Depends(need_staff)]

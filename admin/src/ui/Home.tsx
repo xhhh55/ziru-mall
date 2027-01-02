@@ -56,7 +56,7 @@ export function Today() {
   const l = todo(me);
   const op = useOpening(me.role === 'owner' || me.role === 'vendor');
   const first = shopLeft(op.d);
-  const launch = bossLeft(op.d);
+  const launch = bossLeft(op.d, me.mfa);
   const list = first ? <FirstDay q={op} l={first} /> : launch ? <Launch q={op} l={launch} /> : null;
   /* طلب حقيقي ينتظر أهم من القائمة */
   const hot = !!((me.n.new ?? 0) + (me.n.open ?? 0));

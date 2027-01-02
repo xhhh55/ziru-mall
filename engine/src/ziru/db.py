@@ -4,7 +4,7 @@ import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
@@ -13,6 +13,17 @@ from psycopg_pool import AsyncConnectionPool
 
 type Conn = AsyncConnection[DictRow]
 type Row = dict[str, Any]
+
+
+class Who(Protocol):
+    """صاحب الطلب: رقمه، ورقم جلسته، ومستوى دخوله"""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def sid(self) -> str | None: ...
+    @property
+    def aal(self) -> str: ...
 
 
 def _loads(s: str | bytes) -> Any:
@@ -51,10 +62,11 @@ class Db:
             yield c
 
     @asynccontextmanager
-    async def acting(self, user: str | None, ip: str) -> AsyncGenerator[Conn]:
+    async def acting(self, who: Who | None, ip: str) -> AsyncGenerator[Conn]:
         """بدور الزبون أو المحل نفسه. الدور والهوية يخلصون ويا العملية."""
-        role = "authenticated" if user else "anon"
-        claims = json.dumps({"sub": user, "role": role} if user else {"role": role})
+        role = "authenticated" if who else "anon"
+        # الجلسة ومستواها لازم يوصلون للقاعدة: هي اللي ترفض الجهاز المطرود واللي ناقصته الخطوة الثانية
+        claims = json.dumps({"sub": who.id, "role": role, "session_id": who.sid, "aal": who.aal} if who else {"role": role})
         async with self.pool.connection() as c, c.transaction():
             await c.execute(
                 "select set_config('role', %s, true), set_config('request.jwt.claims', %s, true), set_config('request.headers', %s, true)",

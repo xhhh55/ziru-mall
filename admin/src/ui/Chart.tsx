@@ -35,7 +35,10 @@ function group(l: Day[]): { k: string; t: string; full: string; n: number; v: nu
     return { k: a, t: m ? dt(a, { month: 'short' }) : dt(a, { day: 'numeric', month: 'numeric' }), full: m ? dt(a, { month: 'long', year: 'numeric' }) : `${dt(a, { day: 'numeric', month: 'long' })} إلى ${dt(b, { day: 'numeric', month: 'long' })}`, n: s('n'), v: s('v') };
   });
 }
-export function Days({ l, title, extra }: { l: Day[]; title: string; extra?: ReactNode }) {
+type Names = { v: [string, string]; n?: [string, string] };
+const SALES: Names = { v: ['المبيعات', 'د.ع'], n: ['الطلبات', 'طلب'] };
+/** names: اسم كل قياس ووحدته. بلا n يعني قياس واحد */
+export function Days({ l, title, extra, names = SALES }: { l: Day[]; title: string; extra?: ReactNode; names?: Names }) {
   const [f, setF] = useState<'v' | 'n'>('v');
   const [at, setAt] = useState<number | null>(null);
   const [tab, setTab] = useState(false);
@@ -43,19 +46,22 @@ export function Days({ l, title, extra }: { l: Day[]; title: string; extra?: Rea
   const mx = top(Math.max(...g.map((x) => x[f])));
   const step = Math.ceil(g.length / 16);
   const c = at === null ? null : g[at];
+  const one = (k: 'v' | 'n'): string => `${fmt(c![k])} ${names[k]?.[1] ?? ''}`;
   return (
     <section className="chart">
       <header>
         <h2>{title}</h2>
-        <Seg
-          l={[
-            ['v', 'المبيعات'],
-            ['n', 'الطلبات'],
-          ]}
-          v={f}
-          set={setF}
-          label="شنو ينعرض"
-        />
+        {names.n ? (
+          <Seg
+            l={[
+              ['v', names.v[0]],
+              ['n', names.n[0]],
+            ]}
+            v={f}
+            set={setF}
+            label="شنو ينعرض"
+          />
+        ) : null}
         <button type="button" className="tx" aria-pressed={tab} onClick={() => setTab(!tab)}>
           {tab ? 'الرسم' : 'جدول'}
         </button>
@@ -67,15 +73,15 @@ export function Days({ l, title, extra }: { l: Day[]; title: string; extra?: Rea
             <thead>
               <tr>
                 <th scope="col">اليوم</th>
-                <th scope="col">الطلبات</th>
-                <th scope="col">المبيعات د.ع</th>
+                {names.n ? <th scope="col">{names.n[0]}</th> : null}
+                <th scope="col">{names === SALES ? 'المبيعات د.ع' : names.v[0]}</th>
               </tr>
             </thead>
             <tbody>
               {g.map((x) => (
                 <tr key={x.k}>
                   <th scope="row">{x.full}</th>
-                  <td>{fmt(x.n)}</td>
+                  {names.n ? <td>{fmt(x.n)}</td> : null}
                   <td>{fmt(x.v)}</td>
                 </tr>
               ))}
@@ -98,8 +104,8 @@ export function Days({ l, title, extra }: { l: Day[]; title: string; extra?: Rea
             ))}
             {c ? (
               <p className="tip" style={{ insetInlineStart: `${Math.min(82, Math.max(12, ((at! + 0.5) / g.length) * 100))}%` }}>
-                <b>{f === 'v' ? `${fmt(c.v)} د.ع` : `${fmt(c.n)} طلب`}</b>
-                <span>{f === 'v' ? `${fmt(c.n)} طلب` : `${fmt(c.v)} د.ع`}</span>
+                <b>{one(f)}</b>
+                {names.n ? <span>{one(f === 'v' ? 'n' : 'v')}</span> : null}
                 <small>{c.full}</small>
               </p>
             ) : null}

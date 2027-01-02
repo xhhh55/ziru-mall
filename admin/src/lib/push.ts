@@ -25,6 +25,12 @@ export async function pushOn(): Promise<PushState> {
   await rpc('push_on', { s: s.toJSON() });
   return 'on';
 }
+/** جلسة جديدة والجهاز مشغّل الإشعار من قبل: يبقى شغّال */
+export async function pushKeep(): Promise<void> {
+  if ((await pushState()) !== 'on') return;
+  const s = await (await navigator.serviceWorker.getRegistration(`${BASE}/`))?.pushManager.getSubscription();
+  if (s) await rpc('push_on', { s: s.toJSON() });
+}
 export async function pushOff(): Promise<PushState> {
   if (!('serviceWorker' in navigator)) return 'none';
   const r = await navigator.serviceWorker.getRegistration(`${BASE}/`);

@@ -46,7 +46,7 @@ async def checkout(b: Checkout, ctx: Need, u: MaybeUser, key: DeviceKey = None) 
     ctx.calm("checkout", ctx.set.checkout_rate)
     ctx.calm("checkout-device", 10, digest(key))
     out: list[dict[str, Any]] = []
-    async with ctx.db.acting(u.id if u else None, ctx.ip) as c:
+    async with ctx.db.acting(u, ctx.ip) as c:
         # ترتيب ثابت بين المحلات، حتى طلبين بنفس اللحظة ما يقفلون بعض
         for o in sorted(b.orders, key=lambda x: x.shop):
             cust = b.cust.model_dump() | ({"note": o.note} if o.note else {})
@@ -60,7 +60,7 @@ async def checkout(b: Checkout, ctx: Need, u: MaybeUser, key: DeviceKey = None) 
 async def _mine(ctx: Ctx, u: User | None, key: str | None, oid: str | None = None) -> list[dict[str, Any]]:
     if u is None and key is None:
         raise Fail("auth")
-    async with ctx.db.acting(u.id if u else None, ctx.ip) as c:
+    async with ctx.db.acting(u, ctx.ip) as c:
         rows = await many(
             c, "select x as o from jsonb_array_elements(public.my_orders(%s)) x where %s::text is null or x->>'id' = %s", key or "", oid, oid
         )
@@ -76,7 +76,7 @@ async def orders(ctx: Need, u: MaybeUser, key: DeviceKey = None) -> Orders:
 async def cancel(oid: Oid, ctx: Need, u: MaybeUser, key: DeviceKey = None) -> Order:
     if u is None and key is None:
         raise Fail("auth")
-    async with ctx.db.acting(u.id if u else None, ctx.ip) as c:
+    async with ctx.db.acting(u, ctx.ip) as c:
         got = await one(c, "select public.cancel_order(%s, %s) as o", oid, key or "")
     assert got is not None  # noqa: S101
     return Order.model_validate(got["o"])
@@ -86,7 +86,7 @@ async def cancel(oid: Oid, ctx: Need, u: MaybeUser, key: DeviceKey = None) -> Or
 async def review(oid: Oid, b: Review, ctx: Need, u: MaybeUser, key: DeviceKey = None) -> None:
     if u is None and key is None:
         raise Fail("auth")
-    async with ctx.db.acting(u.id if u else None, ctx.ip) as c:
+    async with ctx.db.acting(u, ctx.ip) as c:
         await c.execute("select public.add_review(%s, %s, %s, %s, %s)", (oid, b.item, b.stars, b.text, key or ""))
 
 

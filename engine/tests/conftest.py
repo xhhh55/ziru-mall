@@ -1,5 +1,6 @@
 """الفحوص تمشي على Postgres حقيقي وسيرفر حقيقي. ما تلمس أي قاعدة حية."""
 
+import hashlib
 import json
 import os
 import secrets
@@ -9,6 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -87,6 +89,15 @@ def migrated(pg: str) -> str:
     return pg
 
 
+def sid(user: str) -> str:
+    """القاعدة بالفحص تفتح جلسة لكل حساب جديد، ورقمها من رقمه"""
+    return str(uuid.UUID(hashlib.md5(user.encode()).hexdigest()))
+
+
+def claims(user: str | None, **over: Any) -> dict[str, Any]:
+    return {"sub": user, "session_id": sid(user), "aal": "aal1"} | over if user else {}
+
+
 class _Jwks(BaseHTTPRequestHandler):
     hits = 0
 
@@ -121,7 +132,7 @@ class World:
 
     def token(self, user: str, **over: Any) -> str:
         now = int(time.time())
-        c = {"sub": user, "role": "authenticated", "aud": "authenticated", "iss": self.issuer, "iat": now, "exp": now + 3600} | over
+        c = claims(user) | {"role": "authenticated", "aud": "authenticated", "iss": self.issuer, "iat": now, "exp": now + 3600} | over
         return jwt.encode({k: v for k, v in c.items() if v is not None}, KEY, "ES256", {"kid": KID})
 
     def head(self, user: str | None = None, device: str | None = None) -> dict[str, str]:

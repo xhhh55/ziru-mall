@@ -1,14 +1,16 @@
 'use client';
 // إطار الموقع: الشريط، القائمة، التذييل، وتبويبات الموبايل
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { asset, showPhone } from '@/lib/base';
 import { DEPTS } from '@/lib/catalog';
 import { hrefOf, SECTORS } from '@/lib/config';
 import { lines, start, useMall, useToast } from '@/lib/engine';
 import { LAWS } from '@/lib/legal';
+import { watch } from '@/lib/oops';
 import { watchInstall } from '@/lib/push';
+import { visit } from '@/lib/visit';
 import { DeptShot } from './bits';
 import { Icon, type IconName } from './Icon';
 import { Mark, Word } from './Logo';
@@ -286,14 +288,33 @@ function keep(): void {
   else addEventListener('load', go, { once: true });
 }
 
+function Seen() {
+  const path = usePathname();
+  const id = useSearchParams().get('id') ?? '';
+  useEffect(() => visit(path, id), [path, id]);
+  return null;
+}
+const seen = (
+  <Suspense>
+    <Seen />
+  </Suspense>
+);
+
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   useEffect(start, []);
   useEffect(keep, []);
   useEffect(watchInstall, []);
+  useEffect(watch, []);
   const { home } = useMall();
   const buy = BUY.includes(path) || (path === '/cart/' && lines(home).length > 0);
-  if (path === '/') return <>{children}</>;
+  if (path === '/')
+    return (
+      <>
+        {children}
+        {seen}
+      </>
+    );
   return (
     <>
       <a className="skip" href="#main">
@@ -307,6 +328,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Suspense>
         <Finder />
       </Suspense>
+      {seen}
       <Picker />
       <ToastBar />
     </>

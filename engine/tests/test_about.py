@@ -5,12 +5,12 @@ from typing import Any
 
 import psycopg
 import pytest
-from conftest import V1, V2, World
+from conftest import V1, V2, World, claims
 
 
 def save(w: World, user: str | None, items: list[dict[str, Any]], shop: str = "s1") -> None:
     with psycopg.connect(w.pg) as c:
-        c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps({"sub": user} if user else {}),))
+        c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims(user)),))
         c.execute("set local role " + ("authenticated" if user else "anon"))  # type: ignore[arg-type]
         c.execute(
             "select public.save_shop(%s::jsonb)", (json.dumps({"id": shop, "name": "بيت الكاشي", "area": "الكرادة", "fee": 5000, "items": items}),)
@@ -66,7 +66,7 @@ def test_others_cannot_write_about(w: World, user: str | None) -> None:
     with pytest.raises((psycopg.errors.RaiseException, psycopg.errors.InsufficientPrivilege)):
         save(w, user, rows(w, s1p1={"ab": "سرقة"}))
     with pytest.raises(psycopg.errors.InsufficientPrivilege), psycopg.connect(w.pg) as c:
-        c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps({"sub": V2}),))
+        c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims(V2)),))
         c.execute("set local role authenticated")
         c.execute("update public.products set about = 'سرقة' where id = 's1p1'")
     assert about(w, "s1p1") is None

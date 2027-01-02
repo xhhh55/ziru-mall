@@ -141,6 +141,48 @@ span.sec button{position:absolute;right:0;inset-block:0;padding:0 16px;font-size
 .gate form>.btn{min-block-size:52px}
 .gate .empty{align-items:start;text-align:start}
 
+/* الخطوة الثانية، الأجهزة، والمراقبة */
+.two2{display:grid;gap:18px;inline-size:100%;max-inline-size:480px;justify-items:start}
+.two2>p,.setup p,.codes>p{color:var(--m)}
+.two2>:is(.code,.setup,.codes,.bones){inline-size:100%}
+.two2>.row{gap:0 24px}
+.code{display:grid;gap:14px;max-inline-size:420px}
+.code input{font-size:30px;font-weight:600;letter-spacing:.32em;text-align:center!important;min-block-size:64px;padding-inline:.32em 0;font-variant-numeric:tabular-nums}
+.code .btn{min-block-size:52px}
+.setup{display:grid;counter-reset:s}
+.setup>li{counter-increment:s;position:relative;padding:0 48px 24px 0}
+.setup>li::before{content:counter(s);position:absolute;inset:0 0 auto auto;display:grid;place-items:center;inline-size:32px;block-size:32px;border-radius:50%;background:var(--s);font-weight:650}
+.setup>li>b{display:block;min-block-size:32px;line-height:32px;font-size:17px}
+.setup .qr{display:block;inline-size:min(100%,212px);margin-block:14px 4px;background:var(--w);border:1px solid var(--l)}
+.setup .code{margin-block-start:10px}
+.codes{display:grid;gap:16px;justify-items:start}
+.codes>ul{display:grid;grid-template-columns:repeat(2,auto);gap:4px 36px;padding:18px 26px;background:var(--s);font:600 19px/1.7 ui-monospace,Menlo,Consolas,monospace;user-select:all}
+.tick{display:flex;align-items:center;gap:12px;min-block-size:44px;font-weight:550}
+.devs{margin-block:8px 10px}
+.devs li{display:flex;align-items:center;justify-content:space-between;gap:16px;min-block-size:62px;padding-block:8px;border-block-end:1px solid var(--l)}
+.devs b{display:block}
+.devs small,.oops small{display:flex;flex-wrap:wrap;gap:0 14px}
+.must{margin-block-start:18px}
+.watch>section{margin-block-start:12px;max-inline-size:860px}
+.watch>section>.row{margin-block:16px 8px}
+.watch .mut{max-inline-size:72ch}
+.watch .mut+.mut{margin-block-start:8px}
+.states{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));column-gap:48px;border-block-start:1px solid var(--k)}
+.states li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:14px;min-block-size:76px;padding-block:10px;border-block-end:1px solid var(--l)}
+.states .ic{color:var(--ok)}
+.states li[data-s=warn] .ic{color:var(--k)}
+.states li[data-s=bad] :is(.ic,b){color:var(--bad)}
+.states p{color:var(--m);font-size:15px}
+.oops li{display:flex;align-items:start;justify-content:space-between;gap:20px;padding-block:14px;border-block-end:1px solid var(--l)}
+.oops li>div{min-inline-size:0;flex:1}
+.oops b{display:block;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.oops details,.olds{margin-block-start:6px}
+.oops summary,.olds>summary{cursor:pointer;font-size:14px;color:var(--m);min-block-size:28px}
+.oops pre{margin:6px 0 0;padding:14px 16px;background:var(--s);font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-block-size:260px;overflow:auto}
+.visits{margin-block-start:56px;padding-block-start:8px;border-block-start:1px solid var(--k)}
+.visits>.h2{font-size:24px;margin-block:18px 4px}
+.visits .chart{margin-block-start:20px}
+
 /* الجدول: شبكة بأعمدة ثابتة، وبالموبايل يصير بطاقات */
 .tbl{--c:1fr 1fr 1fr 1fr;container-type:inline-size}
 .tbl[data-k=orders]{--c:minmax(190px,1.5fr) minmax(140px,1.1fr) minmax(130px,.9fr) minmax(110px,.9fr) 150px}
@@ -526,6 +568,7 @@ button.th.nil{position:relative;z-index:1;color:var(--k);background:var(--y)}
 .stars .ic{inline-size:17px;block-size:17px}
 .team li{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,2fr) 130px;align-items:center;gap:4px 20px;position:relative;padding:10px 4px;border-block-end:1px solid var(--l)}
 .team small{display:block}
+.team small[dir=ltr]{text-align:right}
 .log li{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,3fr) auto;gap:4px 20px;padding-block:9px;border-block-end:1px solid var(--l)}
 .log span small{margin-inline-start:8px}
 .log time{color:var(--m);font-size:14px}
@@ -622,6 +665,8 @@ fieldset.form{min-inline-size:0}
   .tools>*{flex:1 1 44%;max-inline-size:none!important}
   .tools .seek{flex-basis:100%}
   .tbl thead{display:none}
+  .chart .tbl thead{display:block}
+  .chart .tbl thead th{font-size:14px;color:var(--m)}
   .tbl[data-k=orders] tr{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 0}
   .tbl[data-k=orders] :is(td:nth-of-type(2),td:nth-of-type(3)){text-align:end}
   .tbl[data-k=orders] td:nth-of-type(1){order:1}

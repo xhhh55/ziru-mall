@@ -8,7 +8,7 @@ from typing import Any
 
 import psycopg
 import pytest
-from conftest import C1, C2, OWNER, V1, V2, World, oid
+from conftest import C1, C2, OWNER, V1, V2, World, claims, oid
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
@@ -27,7 +27,7 @@ def do(w: World) -> Iterator[Do]:
     def run(user: str | None, q: str, *a: Any, bad: str | None = None) -> Any:
         try:
             with psycopg.connect(w.pg, row_factory=dict_row) as c:
-                c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps({"sub": user} if user else {}),))
+                c.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(claims(user)),))
                 c.execute("set local role " + ("authenticated" if user else "anon"))  # type: ignore[arg-type]
                 cur = c.execute(q, [json.dumps(x) if isinstance(x, dict) else x for x in a])  # type: ignore[arg-type]
                 rows = cur.fetchall() if cur.description else []

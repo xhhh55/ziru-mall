@@ -5,9 +5,11 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { fmt } from '@/lib/base';
 import { can, enter, leave, start, useApp, type Me, type Perm } from '~/lib/app';
+import { watch } from '@/lib/oops';
 import { Mark, Word } from '@/ui/Logo';
 import { Asker, Btn, Empty, Sheet, Toast } from './kit';
 import { Icon, type IconName } from './Icon';
+import { Must, Step } from './Guard';
 import { Claim, Login } from './Login';
 
 export interface Page {
@@ -60,6 +62,7 @@ const BOSS: [string, Page[]][] = [
       { h: '/team/', t: 'الفريق والسواق', i: 'team', p: 'owner' },
       { h: '/rules/', t: 'الشروط والنصوص', i: 'law', p: 'owner' },
       { h: '/log/', t: 'السجل', i: 'log', p: 'owner' },
+      { h: '/watch/', t: 'المراقبة', i: 'eye', p: 'owner', n: (m) => m.n.sick },
     ],
   ],
 ];
@@ -148,6 +151,10 @@ function Frame({ me, children }: { me: Me; children: ReactNode }) {
     const n = (me.n.new ?? me.n.todo ?? 0) + (me.n.tickets ?? 0);
     void (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => undefined);
   }, [me]);
+  useEffect(() => {
+    /* القائمة أطول من الشاشة: الصفحة المفتوحة تنشاف بيها */
+    document.querySelector('.frame>.side a[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [path]);
   return (
     <div className="frame">
       <a className="skip" href="#main">
@@ -205,6 +212,7 @@ export function Shell({ children }: { children: ReactNode }) {
     }
     const m = /^#(?:setup-([\w-]{8,80})|(reset-[\w-]{8,80}))$/.exec(location.hash);
     if (m) setClaim((m[1] ?? m[2])!);
+    watch();
     start();
   }, []);
   let v: ReactNode;
@@ -220,6 +228,8 @@ export function Shell({ children }: { children: ReactNode }) {
     );
   else if (st === 'in' && me) v = <Frame me={me}>{children}</Frame>;
   else if (st === 'out') v = <Login />;
+  else if (st === 'step') v = <Step />;
+  else if (st === 'enroll') v = <Must />;
   else if (st === 'none')
     v = (
       <Gate>

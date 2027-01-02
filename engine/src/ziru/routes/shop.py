@@ -27,7 +27,7 @@ PAGE = 50
 async def orders(
     ctx: Need, s: NeedStaff, shop: ShopId, state: Annotated[list[Status] | None, Query(alias="status")] = None, before: datetime | None = None
 ) -> Orders:
-    async with ctx.db.acting(s.id, ctx.ip) as c:
+    async with ctx.db.acting(s, ctx.ip) as c:
         rows = await many(
             c,
             """select id, shop_id, status, hist, data, created_at from public.orders
@@ -40,7 +40,7 @@ async def orders(
 
 @r.post("/orders/{oid}/status")
 async def set_status(oid: Oid, b: SetStatus, ctx: Need, s: NeedStaff, shop: ShopId) -> Order:
-    async with ctx.db.acting(s.id, ctx.ip) as c:
+    async with ctx.db.acting(s, ctx.ip) as c:
         await shop_order(c, oid, shop)
         got = await one(c, "select public.set_status(%s, %s) as o", oid, b.status)
     assert got is not None  # noqa: S101
@@ -52,7 +52,7 @@ async def set_status(oid: Oid, b: SetStatus, ctx: Need, s: NeedStaff, shop: Shop
 @r.get("/orders/{oid}/invoice.pdf", response_class=Response, responses={200: {"content": {"application/pdf": {}}}})
 async def invoice(oid: Oid, ctx: Need, s: NeedStaff, shop: ShopId, paper: Annotated[Literal["a4", "80", "58"], Query()] = "a4") -> Response:
     ctx.calm("pdf", 120, s.id)
-    async with ctx.db.acting(s.id, ctx.ip) as c:
+    async with ctx.db.acting(s, ctx.ip) as c:
         o = await shop_order(c, oid, shop)
     row = await issue(ctx, oid, s.id)
     return pdf_response(await invoice_pdf(ctx, row, paper, o["status"] == "cancel"), f"ZIRU-{row['year']}-{row['n']:06d}")
@@ -62,7 +62,7 @@ async def invoice(oid: Oid, ctx: Need, s: NeedStaff, shop: ShopId, paper: Annota
 async def print_order(oid: Oid, b: PrintAsk, ctx: Need, s: NeedStaff, shop: ShopId) -> Queued:
     """يطبع على طابعة وحدة، أو على كل طابعات المحل."""
     ctx.calm("print", 60, shop)
-    async with ctx.db.acting(s.id, ctx.ip) as c:
+    async with ctx.db.acting(s, ctx.ip) as c:
         o = await shop_order(c, oid, shop)
     if b.kind == "invoice" and o["status"] in ("new", "cancel"):
         raise Fail("early")
@@ -174,7 +174,7 @@ async def statement(  # noqa: PLR0917
     """كشف حساب المحل: الطلبات الواصلة بين تاريخين بتوقيت بغداد. CSV يفتح بإكسل."""
     if until < since or until - since > timedelta(days=366):
         raise Fail("bad")
-    async with ctx.db.acting(s.id, ctx.ip) as c:
+    async with ctx.db.acting(s, ctx.ip) as c:
         rows = await many(
             c,
             """select id, created_at as at, status, data->'cust'->>'name' as customer, (data->>'fee')::numeric as fee, (data->>'total')::numeric as total from public.orders
@@ -232,7 +232,7 @@ async def statement(  # noqa: PLR0917
 @r.get("/report")
 async def report(ctx: Need, s: NeedStaff, days: Annotated[int, Query(ge=1, le=90)] = 14) -> dict[str, Any]:
     """المبيعات والطلبات المفتوحة والمتأخرة. المحل يشوف محله، وصاحب المول الكل."""
-    async with ctx.db.acting(s.id, ctx.ip) as c:
+    async with ctx.db.acting(s, ctx.ip) as c:
         got = await one(c, "select public.report(%s) as r", days)
     assert got is not None  # noqa: S101
     return got["r"]

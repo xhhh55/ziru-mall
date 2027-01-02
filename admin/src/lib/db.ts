@@ -1,6 +1,7 @@
 // الربط ويا القاعدة. المفتاح عام: كل صلاحية يقررها الخادم بدور صاحب الجلسة، واللوحة بس تخفي اللي ما يخصه
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { API, KEY, MEDIA } from '@/lib/api';
+import { report } from '@/lib/oops';
 
 let c: SupabaseClient | null = null;
 /** جلسة اللوحة مفصولة عن جلسة الزبون بالموقع */
@@ -55,6 +56,12 @@ const SAY: Record<string, string> = {
   soon: 'انرسل إشعار قبل شوية. الزبون ما يوصله أكثر من واحد كل 20 ساعة',
   nobody: 'ماكو زبون بهذا الاختيار فعّل إشعار العروض',
   nopush: 'هذا الحساب ما عنده جهاز مفعّل. افتح «الإشعارات» وفعّلها على موبايلك أول',
+  step: 'هاي الجلسة ناقصتها الخطوة الثانية. اكتب الكود',
+  out: 'هذا الجهاز انطلع من الحساب. ادخل من جديد',
+  enroll: 'لازم تشغّل الدخول بخطوتين أول',
+  spare: 'هذا الرمز مو صحيح أو انستعمل قبل',
+  nomfa: 'هذا الحساب ما مشغّل الدخول بخطوتين أصلاً',
+  mfa_first: 'شغّل الدخول بخطوتين على حسابك أول، وبعدين ألزم الفريق',
   bad: 'قيمة ما تصير. راجع اللي كتبته',
 };
 export class Oops extends Error {}
@@ -68,6 +75,8 @@ export function say(e: unknown): string {
   if (code === '23514' || code === '22P02' || code === '22003') return SAY.bad!;
   if (code === '42501' || code === 'PGRST301') return SAY.denied!;
   console.warn(e);
+  /* خطأ ما إله اسم: ينكتب بصفحة المراقبة */
+  report(e, 'say');
   return 'صار خلل بالخادم. جرّب مرة ثانية';
 }
 const must = <T>(r: { data: T | null; error: unknown }): T => {

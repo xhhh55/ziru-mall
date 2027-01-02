@@ -1,0 +1,38 @@
+name: الموقع شغّال؟
+# كل نص ساعة يفتح الموقع واللوحة والقاعدة والدوال. إذا وكع شي يفشل الفحص، وGitHub يرسل إيميل لصاحب المستودع.
+# المفتاح هنا هو المفتاح العام نفسه الموجود بالموقع، مو سر.
+on:
+  schedule: [{ cron: "11,41 * * * *" }]
+  workflow_dispatch:
+permissions: {}
+concurrency: { group: watch, cancel-in-progress: true }
+jobs:
+  up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://xhhh55.github.io/souq-hosh
+      PANEL: https://xhhh55.github.io/souq-tashteeb/panel
+      API: https://svjczslsjgokhawqkjhj.supabase.co
+      KEY: sb_publishable_Boc0Ed-9W26ZbnDQuU8PRg_UoNfZjV_
+    steps:
+      - name: الصفحات
+        run: |
+          for p in "$SITE/" "$SITE/home/" "$SITE/market/" "$SITE/studio.html" "$PANEL/"; do
+            curl -fsS --retry 3 --retry-all-errors --retry-delay 20 --max-time 30 -o page "$p"
+            grep -q 'ZIRU' page || { echo "::error::$p انفتحت فارغة"; exit 1; }
+            echo "تمام $p"
+          done
+      - name: البضاعة من القاعدة
+        run: |
+          curl -fsS --retry 3 --retry-all-errors --retry-delay 20 --max-time 30 -o goods.json \
+            -H "apikey: $KEY" -H 'content-type: application/json' -d '{"v":0}' "$API/rest/v1/rpc/catalog"
+          jq -e '.v >= 0 and (.shops | type == "array")' goods.json > /dev/null || { echo '::error::القاعدة جاوبت بشكل غلط'; exit 1; }
+      - name: دوال الخادم
+        run: |
+          # الدالة السليمة ترفض GET بـ405. غير هذا الرقم معناها واكعة
+          for f in accounts otp push backup; do
+            c=$(curl -sS --retry 3 --retry-connrefused --retry-delay 20 --max-time 30 -o /dev/null -w '%{http_code}' "$API/functions/v1/$f")
+            [ "$c" = 405 ] || { echo "::error::$f جاوبت $c"; exit 1; }
+            echo "تمام $f"
+          done
