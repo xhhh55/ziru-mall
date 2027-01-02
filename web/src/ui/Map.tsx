@@ -33,7 +33,10 @@ export function Tiles({ c, z, fail }: { c: Geo; z: number; fail?: () => void }) 
           alt=""
           draggable={false}
           style={{ transform: `translate(${Math.round(t.x * SIZE - x0)}px,${Math.round(t.y * SIZE - y0)}px)` }}
-          onError={fail}
+          onError={(e) => {
+            e.currentTarget.style.visibility = 'hidden';
+            fail?.();
+          }}
         />
       ))}
     </div>
