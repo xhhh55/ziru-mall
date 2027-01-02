@@ -7,6 +7,7 @@ import { asset, showPhone } from '@/lib/base';
 import { DEPTS } from '@/lib/catalog';
 import { hrefOf, SECTORS } from '@/lib/config';
 import { lines, start, useMall, useToast } from '@/lib/engine';
+import { LAWS } from '@/lib/legal';
 import { own } from '@/lib/pics';
 import { watchInstall } from '@/lib/push';
 import { Icon, type IconName } from './Icon';
@@ -261,6 +262,13 @@ function Footer() {
           </p>
         ) : null}
       </div>
+      <nav className="laws" aria-label="الشروط والسياسات">
+        {LAWS.map(([k, t]) => (
+          <Link key={k} href={`/legal/${k}/`}>
+            {t}
+          </Link>
+        ))}
+      </nav>
       <Word />
     </footer>
   );

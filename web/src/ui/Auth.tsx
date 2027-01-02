@@ -1,5 +1,6 @@
 'use client';
 // الدخول وإنشاء الحساب: رقم وكود، بلا كلمة سر
+import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { digits, phone as readPhone, showPhone } from '@/lib/base';
 import { cleanAddr, localAccount, mall, okMail, passGate, saveAccount, sendCode, sms, verifyCode } from '@/lib/engine';
@@ -188,6 +189,9 @@ export function Auth({ done, guest }: { done: () => void; guest?: boolean }) {
       <p className="note">
         <Icon n="lockx" />
         بلا كلمة سر. بياناتك توصل بس للمحل اللي تطلب منه.
+      </p>
+      <p className="note agree">
+        بالدخول توافق على <Link href="/legal/terms/">الشروط</Link> و<Link href="/legal/privacy/">سياسة الخصوصية</Link>.
       </p>
       {guest ? (
         <button

@@ -19,6 +19,8 @@ export interface Stats {
   days: Day[];
   now: { n: number; v: number; fee: number; done: number; dv: number; people: number };
   was: { n: number; v: number; done: number; people: number };
+  refund: { n: number; v: number };
+  coupon: { n: number; v: number };
   cancel: number;
   cancelWas: number;
   back: number;
@@ -60,7 +62,7 @@ export function Reports() {
     void run(async () => {
       const part = (t: string, h: string[], l: (string | number)[][]): (string | number)[][] => [[t], h, ...l, []];
       await excel(`report-${a}-${b}`, 'التقرير', [
-        ...part('الخلاصة', ['البند', 'الرقم'], [['من', a], ['إلى', b], ['الطلبات', d.now.n], ['المبيعات', d.now.v], ['منها توصيل', d.now.fee], ['واصلة', d.now.done], ['ملغية', d.cancel], ['زبائن', d.now.people], ['تسعيرات', d.quotes.n], ['تسعيرات صارت طلب', d.quotes.won]]),
+        ...part('الخلاصة', ['البند', 'الرقم'], [['من', a], ['إلى', b], ['الطلبات', d.now.n], ['المبيعات', d.now.v], ['منها توصيل', d.now.fee], ['واصلة', d.now.done], ['ملغية', d.cancel], ['مرتجعات', d.refund.n], ['رجع للزبائن', d.refund.v], ['طلبات بكوبون', d.coupon.n], ['خصم الكوبونات', d.coupon.v], ['زبائن', d.now.people], ['تسعيرات', d.quotes.n], ['تسعيرات صارت طلب', d.quotes.won]]),
         ...part('كل يوم', ['اليوم', 'الطلبات', 'المبيعات'], d.days.map((x) => [x.d, x.n, x.v])),
         ...part('المحلات', ['المحل', 'الطلبات', 'المبيعات'], d.shops.map((x) => [x.k, x.n, x.v])),
         ...part('المواد', ['المادة', 'الكمية', 'الوحدة', 'المبيعات'], d.items.map((x) => [x.k, x.q, x.u, x.v])),
@@ -71,7 +73,7 @@ export function Reports() {
     });
   return (
     <>
-      <Head t="التقارير" say="المبيعات = كل الطلبات عدا الملغية، ويا أجرة التوصيل.">
+      <Head t="التقارير" say="المبيعات = كل الطلبات عدا الملغية، ويا أجرة التوصيل، وبعد الخصم واللي رجع.">
         <Btn className="ghost" i="save" disabled={!q.d} onClick={() => q.d && down(q.d)}>
           نزّلها إكسل
         </Btn>
@@ -160,6 +162,20 @@ export function Reports() {
               <div>
                 <dt>من الطلب لحد ما يوصل</dt>
                 <dd>{d.hours == null ? <small>بعد ما وصل طلب بهالفترة</small> : d.hours < 48 ? `${fmt(d.hours)} ساعة` : `${fmt(Math.round((d.hours / 24) * 10) / 10)} يوم`}</dd>
+              </div>
+              <div>
+                <dt>المرتجعات</dt>
+                <dd>
+                  {fmt(d.refund.n)}
+                  <small>{d.refund.v ? `رجع ${fmt(d.refund.v)} د.ع` : 'ما رجعت فلوس بهالفترة'}</small>
+                </dd>
+              </div>
+              <div>
+                <dt>الكوبونات</dt>
+                <dd>
+                  {fmt(d.coupon.n)}
+                  <small>{d.coupon.v ? `خصمت ${fmt(d.coupon.v)} د.ع` : 'ماكو طلب بكوبون'}</small>
+                </dd>
               </div>
               <div>
                 <dt>التسعيرات</dt>

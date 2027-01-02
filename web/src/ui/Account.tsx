@@ -183,7 +183,10 @@ export function Me() {
       )}
       {ask ? (
         <Sheet title="تحذف حسابك؟" close={() => setAsk(false)}>
-          <p>ينحذف اسمك وعناوينك ومحفوظاتك وتصاميمك، وما ترجع.</p>
+          <p>ينحذف اسمك وعناوينك ومحفوظاتك وتصاميمك، وما ترجع. الطلبات اللي أرسلتها تبقى سجل عند المحل.</p>
+          <Link className="lnk" href="/legal/delete/">
+            شنو ينحذف وشنو يبقى
+          </Link>
           <button
             type="button"
             className="btn y wide"

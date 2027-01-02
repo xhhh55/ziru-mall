@@ -3,14 +3,14 @@
 // أسماء الخزن نفس الاستوديو (tsh_*) حتى السلة والحساب والتصاميم تبقى وحدة بين الصفحتين
 import { useSyncExternalStore } from 'react';
 import { HOUSE_ADS } from './ads';
-import { arr, num, obj, store, str, uid } from './base';
+import { arr, latin, num, obj, store, str, uid } from './base';
 import { build, cleanShop, guessSpace, isDept, isSpace, SPACES, type Catalog } from './catalog';
 import { cleanConfig, hrefOf, isSector, type Config, type SectorKey } from './config';
 import { MEDIA, pull } from './api';
 import type { Live } from './live';
 import { poll } from './poll';
 import { cleanQuote, draft, split, type Draft, type Pick_, type Quote } from './quotes';
-import type { Account, Ad, Address, Customer, Home, Notice, Offer, Order, OrderLine, Shop, Space, SpaceKey, Status, Ticket, Topic } from './types';
+import type { Account, Ad, Address, Coupon, Customer, Home, Notice, Offer, Order, OrderLine, Return, Shop, Space, SpaceKey, Status, Ticket, Topic, Why } from './types';
 
 interface State {
   /** wait: قبل ما توصل البضاعة. on: متصل. off: بلا اتصال، بالبضاعة المحفوظة أو بمحلات النموذج إذا ماكو */
@@ -133,6 +133,24 @@ const cleanCust = (v: unknown): Customer => {
     note: str(c.note, 200),
   };
 };
+const WHYS: Why[] = ['broken', 'wrong', 'less', 'mind', 'other'];
+const RST: Return['st'][] = ['new', 'ok', 'done', 'no', 'off'];
+const cleanReturn = (v: unknown): Return => {
+  const r = obj(v);
+  return {
+    id: num(r.id),
+    st: RST.includes(r.st as Return['st']) ? (r.st as Return['st']) : 'new',
+    why: WHYS.includes(r.why as Why) ? (r.why as Why) : 'other',
+    say: str(r.say, 300),
+    how: r.how === 'money' || r.how === 'swap' ? r.how : '',
+    paid: num(r.paid),
+    t: num(r.t),
+    up: num(r.up),
+    items: arr(r.items)
+      .map(obj)
+      .map((i) => ({ n: num(i.n), name: str(i.name, 70), u: str(i.u, 14), q: num(i.q) })),
+  };
+};
 export function cleanOrder(v: unknown): Order | null {
   const o = obj(v);
   const id = str(o.id, 16);
@@ -170,6 +188,11 @@ export function cleanOrder(v: unknown): Order | null {
     ...(obj(o.drv).name ? { drv: { name: str(obj(o.drv).name, 60), phone: str(obj(o.drv).phone, 24) } } : {}),
     ...(o.why ? { why: str(o.why, 200) } : {}),
     ...(o.edited ? { edited: true } : {}),
+    ...(obj(o.cp).code ? { cp: { code: str(obj(o.cp).code, 16), off: num(obj(o.cp).off) } } : {}),
+    ...(o.refund ? { refund: num(o.refund) } : {}),
+    ...(o.till ? { till: num(o.till), mind: num(o.mind) } : {}),
+    ...(o.gone ? { gone: Object.fromEntries(Object.entries(obj(o.gone)).map(([k, n]): [string, number] => [k, num(n)])) } : {}),
+    ...(arr(o.rets).length ? { rets: arr(o.rets).map(cleanReturn) } : {}),
   };
 }
 export const FLOORS = ['أرضي', 'الأول', 'الثاني', 'الثالث', 'الرابع وفوق'];
@@ -501,19 +524,52 @@ export interface Placed {
   why: string;
 }
 /** كل محل طلب منفصل. إذا انقطع النت بعد الإرسال، المحاولة الثانية ترسل نفس الرقم فما يتكرر الطلب */
-export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, notes: Record<string, string>, sector: SectorKey): Promise<Placed> {
+/* ---------- الكوبون ---------- */
+/** نفس حساب الخادم بالضبط (private.cp_off): النسبة لأقرب 250، وما تتجاوز سقفها */
+export const offOf = (c: Coupon, goods: number, fee: number): number =>
+  c.kind === 'fee' ? fee : c.kind === 'sum' ? Math.min(c.val, Math.round(goods * 100) / 100) : Math.min(Math.round((goods * c.val) / 100 / 250) * 250, c.cap ?? goods, goods);
+/** كم يخصم من كل محل بالسلة. المبلغ الثابت ينخصم من طلب واحد: اللي يستفيد أكثر */
+export function couponFor(c: Coupon | null, g: Basket[]): Map<string, number> {
+  if (!c) return new Map();
+  const l = g
+    .filter((b) => !b.shop.local && (!c.shop || c.shop === b.shop.id) && b.sub >= c.min)
+    .map((b): [string, number] => [b.shop.id, offOf(c, b.sub, b.shop.fee)])
+    .filter((x) => x[1] > 0);
+  return new Map(c.kind === 'sum' ? l.sort((a, b) => b[1] - a[1]).slice(0, 1) : l);
+}
+/** الخادم يجاوب: الكوبون، أو ليش ما يمشي */
+export async function checkCoupon(code: string): Promise<Coupon | string> {
+  const r = obj(await (await ready).coupon(latin(code).trim().toUpperCase()));
+  if (r.e || !r.code) return str(r.e, 12) || 'cp_none';
+  return {
+    code: str(r.code, 16),
+    kind: r.kind === 'sum' || r.kind === 'fee' ? r.kind : 'pct',
+    val: num(r.val),
+    cap: r.cap ? num(r.cap) : null,
+    min: num(r.min),
+    shop: r.shop ? str(r.shop, 40) : null,
+    name: str(r.name, 50),
+    till: str(r.till, 10),
+  };
+}
+export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, notes: Record<string, string>, sector: SectorKey, cp: Coupon | null = null): Promise<Placed> {
   const out: Placed = { made: [], bad: [], why: '' };
   const info = obj(store.get('tsh_info'));
+  const cut = couponFor(
+    cp,
+    byShop().filter((g) => !skip.has(g.shop.id)),
+  );
   for (const g of byShop()) {
     if (skip.has(g.shop.id)) continue;
     const now = Date.now();
+    const off = cut.get(g.shop.id) ?? 0;
     const o: Order = {
       id: newCode(),
       shopId: g.shop.id,
       shopName: g.shop.name,
       items: g.l.map((r) => ({ n: r.x.n, u: r.x.u, p: r.x.p, q: r.q, d: r.x.d, i: r.x.id, r: r.s.n })),
       fee: g.shop.fee,
-      total: g.sub + g.shop.fee,
+      total: g.sub + g.shop.fee - off,
       status: 'new',
       created: now,
       hist: [{ s: 'new', t: now }],
@@ -521,13 +577,14 @@ export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, 
       rv: {},
       local: !!g.shop.local,
       sector,
+      ...(off ? { cp: { code: cp!.code, off } } : {}),
     };
     try {
       if (!o.local) {
-        const k = JSON.stringify([o.shopId, o.items, o.cust]);
+        const k = JSON.stringify([o.shopId, o.items, o.cust, o.cp]);
         o.id = tries.get(k) ?? o.id;
         tries.set(k, o.id);
-        const saved = cleanOrder(await (await ready).place(o));
+        const saved = cleanOrder(await (await ready).place(off ? { ...o, cp: cp!.code, off } : o));
         if (saved) Object.assign(o, saved);
         tries.delete(k);
       }
@@ -570,6 +627,24 @@ export async function cancelOrder(o: Order): Promise<void> {
   saveLocal();
   emit();
 }
+/* ---------- الإرجاع ---------- */
+const putOrder = (v: unknown): void => {
+  const r = cleanOrder(v);
+  if (r) S.orders[r.id] = r;
+  saveLocal();
+  emit();
+};
+/** i: رقم البند بالطلب من 1، والكمية */
+export const askReturn = async (o: Order, why: Why, note: string, items: { n: number; q: number }[], pics: string[]): Promise<void> =>
+  putOrder(
+    await (await ready).askReturn(
+      o.id,
+      { why, note, items },
+      pics.map((p) => p.slice(p.indexOf(',') + 1)),
+    ),
+  );
+export const stopReturn = async (id: number): Promise<void> => putOrder(await (await ready).stopReturn(id));
+export const law = async (): Promise<unknown> => (await ready).law();
 export async function rate(o: Order, product: string, stars: number, text: string): Promise<void> {
   await (await ready).rate(o.id, product, stars, text);
   S.orders[o.id] = { ...o, rv: { ...S.orders[o.id]?.rv, [product]: stars } };

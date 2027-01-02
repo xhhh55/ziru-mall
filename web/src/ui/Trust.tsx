@@ -63,12 +63,12 @@ export function Ship({ s, sub }: { s: Shop; sub?: number }) {
 }
 
 /** ملخص الدفع: كم تحضّر نقداً لكل سائق */
-export const Cash = ({ g }: { g: Basket[] }) => (
+export const Cash = ({ g, cut }: { g: Basket[]; cut?: Map<string, number> }) => (
   <ul className="cash">
     {g.map((b) => (
       <li key={b.shop.id}>
         <Link href={`/store/?id=${b.shop.id}`}>{b.shop.name}</Link>
-        <b>{fmt(b.sub + b.shop.fee)}</b>
+        <b>{fmt(b.sub + b.shop.fee - (cut?.get(b.shop.id) ?? 0))}</b>
       </li>
     ))}
   </ul>

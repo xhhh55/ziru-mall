@@ -79,6 +79,11 @@ class Item(_Part):
     r: Text = ""
 
 
+class Coupon(_Part):
+    code: str = ""
+    off: Decimal = Decimal(0)
+
+
 class Doc(_Part):
     """اللي ينكتب بالورقة. ينقرا من نسخة الفاتورة المحفوظة."""
 
@@ -89,12 +94,18 @@ class Doc(_Part):
     items: list[Item]
     fee: Decimal
     total: Decimal
+    cp: Coupon | None = None
 
 
 def money(v: Decimal | int | str) -> str:
     d = Decimal(v)
     s = f"{d:,.3f}".rstrip("0").rstrip(".")
     return s or "0"
+
+
+def minus(v: Decimal) -> str:
+    """علامة السالب قبل الرقم: بسطر عربي تنقلب وراه بلا علامة الاتجاه."""
+    return "\u200e-" + money(v)
 
 
 def _local(ms: float) -> datetime:
@@ -282,14 +293,15 @@ def _receipt(p: Sheet, d: Doc, kind: Kind, *, title: str, link: str | None, void
         p.font(base)
         p.text_block(f"المواد {len(d.items)}، المجموع {money(d.total)}", p.pad, w, lh)
     else:
-        for label, v, b in (("التوصيل", d.fee, False), ("المجموع بالدينار", d.total, True)):
+        off = [(f"خصم الكوبون {d.cp.code}", minus(d.cp.off), False)] if d.cp else []
+        for label, v, b in (("التوصيل", money(d.fee), False), *off, ("المجموع بالدينار", money(d.total), True)):
             p.font(base * (1.4 if b else 1), b)
             h = lh * (1.5 if b else 1.1)
             y = p.get_y()
             p.set_xy(p.pad, y)
             p.cell(w, h, label, align="R")
             p.set_xy(p.pad, y)
-            p.cell(w, h, money(v), align="L", new_x="LMARGIN", new_y="NEXT")
+            p.cell(w, h, v, align="L", new_x="LMARGIN", new_y="NEXT")
         p.font(base)
         p.text_block("الدفع نقد عند الاستلام", p.pad, w, lh)
     if link:
@@ -417,6 +429,8 @@ def a4(d: Doc, *, title: str, link: str, void: bool) -> bytes:  # noqa: PLR0915
     for it in d.items:
         row([it.n, f"{money(it.q)} {it.u}", money(it.p), money(it.q * it.p)])
     row(["التوصيل", "", "", money(d.fee)])
+    if d.cp:
+        row([f"خصم الكوبون {d.cp.code}", "", "", minus(d.cp.off)])
     row(["المجموع بالدينار", "", "", money(d.total)], bold=True, size=13)
     if p.get_y() + 44 > p.h - 24:
         foot()

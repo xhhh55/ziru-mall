@@ -402,6 +402,16 @@ const ACT: Record<string, string> = {
   'team.reset': 'طلّع كلمة سر',
   'me.reset': 'بدّل كلمة سره',
   'team.remove': 'حذف حساب',
+  'money.cut': 'غيّر عمولة',
+  'money.pay': 'كتب دفعة محل',
+  'money.fix': 'صحّح حساب محل',
+  'return.add': 'سجّل مرتجع',
+  'return.ok': 'قبل مرتجع',
+  'return.no': 'رفض مرتجع',
+  'return.done': 'خلّص مرتجع',
+  'coupon.add': 'سوى كوبون',
+  'coupon.edit': 'عدّل كوبون',
+  'coupon.drop': 'حذف كوبون',
 };
 export function Log() {
   const me = useMe();
@@ -426,7 +436,10 @@ export function Log() {
         l={[
           ['', 'الكل'],
           ['order', 'الطلبات'],
-          ['cash', 'الفلوس'],
+          ['cash', 'عهدة السواق'],
+          ['money', 'حسابات المحلات'],
+          ['return', 'المرتجعات'],
+          ['coupon', 'الكوبونات'],
           ['product', 'المنتجات'],
           ['shop', 'المحلات'],
           ['team', 'الحسابات'],
@@ -445,7 +458,7 @@ export function Log() {
                     <b>{x.who === me.email ? 'إنت' : x.who || 'النظام'}</b>
                     <span>
                       {ACT[x.act] ?? x.act}
-                      <small>{x.act.startsWith('order') ? <bdi dir="ltr">{x.ref}</bdi> : null} {x.act === 'shop.edit' || x.act === 'product.bulk' ? '' : x.act === 'product.import' ? x.info.replace(/^(\d+)\/(\d+)$/, '$1 جديدة، $2 تحدّثت') : x.info}</small>
+                      <small>{x.act.startsWith('order') || x.act.startsWith('return') || x.act.startsWith('coupon') ? <bdi dir="ltr">{x.ref}</bdi> : null} {x.act === 'shop.edit' || x.act === 'product.bulk' ? '' : x.act === 'product.import' ? x.info.replace(/^(\d+)\/(\d+)$/, '$1 جديدة، $2 تحدّثت') : x.info}</small>
                     </span>
                     <time>{when(x.at)}</time>
                   </li>
@@ -469,6 +482,8 @@ const to = (n: Note, role: Role): string => {
   if (n.kind === 'drill') return n.ref === DRILL ? `/orders/?id=${DRILL}` : '/';
   if (n.kind === 'quote') return `/quotes/?id=${n.ref}`;
   if (n.kind === 'ticket') return `/support/?id=${n.ref}`;
+  if (n.kind === 'return') return `/returns/?id=${n.ref}`;
+  if (n.kind === 'money') return '/money/';
   if (n.kind === 'join') return '/shops/';
   if (n.kind === 'stock') return `/products/?id=${n.ref}`;
   if (n.kind === 'review' || n.kind === 'reply') return '/reviews/';

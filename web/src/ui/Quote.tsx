@@ -14,6 +14,7 @@ import type { SpaceKey } from '@/lib/types';
 import { AREAS } from './Auth';
 import { Back, Empty, Price, Sheet } from './bits';
 import { Icon } from './Icon';
+import { Photos } from './Photos';
 import { Ping } from './Ping';
 
 const nOffers = (n: number): string => cnt(n, 'عرض واحد', 'عرضين', 'عروض', 'عرض');
@@ -28,28 +29,6 @@ const WHY: Record<string, string> = {
   price: 'محل غيّر عرضه هسه. راجع السعر الجديد.',
 };
 const why = (e: unknown): string => WHY[(e as { code?: string }).code ?? ''] ?? 'ما انرسلت. تأكد من الاتصال وجرّب مرة ثانية، واللي كتبته محفوظ.';
-
-/** صورة الموبايل تنزل لحجم خفيف قبل ما تنرسل، وبهالطريقة موقع البيت المخزون جوّا الصورة ينشال */
-async function shrink(f: File): Promise<string> {
-  const b = await createImageBitmap(f, { imageOrientation: 'from-image' });
-  let url = '';
-  for (const [max, q] of [
-    [1280, 0.74],
-    [1080, 0.66],
-    [880, 0.58],
-    [640, 0.5],
-  ] as const) {
-    const k = Math.min(1, max / Math.max(b.width, b.height));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(b.width * k));
-    c.height = Math.max(1, Math.round(b.height * k));
-    c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);
-    url = c.toDataURL('image/jpeg', q);
-    if (url.length < 330_000) break;
-  }
-  b.close();
-  return url;
-}
 
 /* ---------- الكتابة ---------- */
 /** سطر مادة: يكتب، ويطلعله أقرب شي من السوق */
@@ -340,36 +319,7 @@ function Ask({ many }: { many: boolean }) {
           <section className="box">
             <h2>صور المكان</h2>
             <p className="note">اختياري. المحل يفهم القياس والوضع أحسن. الصور يشوفها بس المحل اللي وصله طلبك، وتنمسح وحدها.</p>
-            <div className="shots add">
-              {pics.map((p, i) => (
-                <span key={i}>
-                  <img src={p} alt={`صورة ${i + 1}`} />
-                  <button type="button" className="x" aria-label={`شيل الصورة ${i + 1}`} onClick={() => setPics(pics.filter((_, j) => j !== i))}>
-                    <Icon n="x" />
-                  </button>
-                </span>
-              ))}
-              {pics.length < MAX_PICS ? (
-                <label>
-                  <Icon n="cam" />
-                  صوّر أو اختار
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    onChange={(e) => {
-                      const l = [...(e.target.files ?? [])].slice(0, MAX_PICS - pics.length);
-                      e.target.value = '';
-                      void Promise.allSettled(l.map(shrink)).then((r) => {
-                        const ok = r.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
-                        setPics((v) => [...v, ...ok].slice(0, MAX_PICS));
-                        if (ok.length < l.length) toast('صورة ما انقرت. جرّب JPG أو PNG');
-                      });
-                    }}
-                  />
-                </label>
-              ) : null}
-            </div>
+            <Photos pics={pics} set={setPics} max={MAX_PICS} />
           </section>
 
           <section className="box">

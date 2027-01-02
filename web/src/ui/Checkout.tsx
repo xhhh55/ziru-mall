@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { cnt, day, fmt, nItems, nShops, phone as readPhone, store } from '@/lib/base';
 import { inSpace } from '@/lib/catalog';
 import { isSector, SECTORS, sectorsOf, type SectorKey } from '@/lib/config';
-import { addresses, addrLine, byShop, checkout, cleanAddr, FLOORS, lastCust, saveAccount, useMall } from '@/lib/engine';
+import { addresses, addrLine, byShop, checkCoupon, checkout, cleanAddr, couponFor, FLOORS, lastCust, saveAccount, useMall, type Basket } from '@/lib/engine';
+import type { Coupon } from '@/lib/types';
 import { AREAS } from './Auth';
 import { Back, Empty, Price, Shot } from './bits';
 import { Icon } from './Icon';
@@ -24,6 +25,101 @@ const WHY: Record<string, string> = {
   stop: 'المول وقّف استلام الطلبات هسه. سلتك محفوظة، ارجع بعد شوية.',
   shop: 'المحل سد هسه. باقي سلتك محفوظة.',
 };
+/** ليش الكوبون ما يمشي */
+const CP: Record<string, string> = {
+  cp_none: 'هذا الكوبون ما موجود. راجع الكتابة.',
+  cp_old: 'هذا الكوبون خلصت مدته.',
+  cp_soon: 'هذا الكوبون بعده ما بدا.',
+  cp_full: 'هذا الكوبون خلص عدده.',
+  cp_used: 'استعملت هذا الكوبون قبل.',
+  cp_shop: 'هذا الكوبون لمحل ثاني.',
+  cp_min: 'مجموعك أقل من حد هذا الكوبون.',
+  many: 'جربت هواي أكواد. ارجع بعد ساعة.',
+};
+const cpText = (c: Coupon): string =>
+  c.kind === 'fee' ? 'التوصيل علينا' : c.kind === 'sum' ? `خصم ${fmt(c.val)} د.ع` : `خصم ${fmt(c.val)}%${c.cap ? `، لحد ${fmt(c.cap)} د.ع لكل محل` : ''}`;
+/** ليش ما خصم من هاي السلة بالذات، وشلون يصير */
+const cpMiss = (c: Coupon, g: Basket[]): string => {
+  const l = g.filter((b) => !c.shop || c.shop === b.shop.id);
+  if (!l.length) return `هذا الكوبون لـ${c.name || 'محل ثاني'} بس، وماكو من بضاعته بهذا الطلب.`;
+  if (c.min && l.every((b) => b.sub < c.min)) return `الكوبون يشتغل إذا وصلت مواد محل واحد ${fmt(c.min)} د.ع.`;
+  return c.kind === 'fee' ? 'توصيل هذا الطلب مجاني أصلاً.' : 'ماكو شي ينخصم منه بهذا الطلب.';
+};
+
+function CouponBox({ cp, set, g, off }: { cp: Coupon | null; set: (c: Coupon | null) => void; g: Basket[]; off: number }) {
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = (): void => {
+    if (!v.trim() || busy) return;
+    setBusy(true);
+    setErr('');
+    checkCoupon(v)
+      .then((r) => {
+        if (typeof r === 'string') return setErr(CP[r] ?? CP.cp_none!);
+        set(r);
+        setV('');
+        setOpen(false);
+      })
+      .catch(() => setErr('ما انفحص. تأكد من الاتصال وجرّب مرة ثانية.'))
+      .finally(() => setBusy(false));
+  };
+  if (cp)
+    return (
+      <div className="cp" data-on="">
+        <p role="status">
+          <b dir="ltr">{cp.code}</b>
+          <span>{off ? cpText(cp) : cpMiss(cp, g)}</span>
+        </p>
+        <button type="button" className="x" aria-label={`شيل الكوبون ${cp.code}`} onClick={() => set(null)}>
+          <Icon n="x" />
+        </button>
+      </div>
+    );
+  if (!open)
+    return (
+      <button type="button" className="lnk" onClick={() => setOpen(true)}>
+        عندك كوبون؟
+      </button>
+    );
+  return (
+    <div className="cp">
+      <label>
+        <span className="vh">كود الكوبون</span>
+        <input
+          dir="ltr"
+          autoFocus
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={16}
+          placeholder="كود الكوبون"
+          value={v}
+          aria-invalid={!!err || undefined}
+          aria-describedby={err ? 'e-cp' : undefined}
+          onChange={(e) => {
+            setV(e.target.value);
+            setErr('');
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            go();
+          }}
+        />
+      </label>
+      <button type="button" className="btn k" disabled={busy || !v.trim()} onClick={go}>
+        {busy ? 'لحظة…' : 'طبّقه'}
+      </button>
+      {err ? (
+        <em id="e-cp" role="alert">
+          {err}
+        </em>
+      ) : null}
+    </div>
+  );
+}
 type K = 'name' | 'phone' | 'area' | 'mark' | 'sec';
 
 export function Checkout() {
@@ -36,6 +132,7 @@ export function Checkout() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [err, setErr] = useState<Partial<Record<K, string>>>({});
   const [fail, setFail] = useState('');
+  const [cp, setCp] = useState<Coupon | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   useEffect(() => {
@@ -63,6 +160,8 @@ export function Checkout() {
   const picked = g.filter((b) => !skip.has(b.shop.id));
   const sub = picked.reduce((a, b) => a + b.sub, 0);
   const fee = picked.reduce((a, b) => a + b.shop.fee, 0);
+  const cut = couponFor(cp, picked);
+  const off = [...cut.values()].reduce((a, b) => a + b, 0);
   const book = addresses();
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -94,12 +193,15 @@ export function Checkout() {
     store.set('tsh_addrs', list);
     store.set('tsh_cust', { name: f.name.trim(), phone: p, addr: addrLine(a) });
     if (acct) saveAccount({ ...acct, name: acct.name || f.name.trim(), addrs: list }).catch(console.warn);
-    const r = await checkout({ name: f.name.trim(), phone: p!, addr: addrLine(a), floor: f.floor, day: f.day, slot: f.day ? f.slot || 'am' : '' }, skip, notes, sec as SectorKey);
+    const r = await checkout({ name: f.name.trim(), phone: p!, addr: addrLine(a), floor: f.floor, day: f.day, slot: f.day ? f.slot || 'am' : '' }, skip, notes, sec as SectorKey, cp);
     setBusy(false);
     if (r.made.length) {
       setSent(true);
       store.set('tsh_last', { made: r.made, bad: r.bad });
       router.replace('/orders/?new=1');
+    } else if (r.why.startsWith('cp_')) {
+      setCp(null);
+      setFail(`${CP[r.why] ?? CP.cp_none!} شلناه من الطلب، راجع المجموع وأرسل.`);
     } else setFail(WHY[r.why] ?? 'ما انرسل. تأكد من الاتصال وجرّب مرة ثانية، سلتك محفوظة.');
   };
   const field = (k: Exclude<K, 'sec'>, label: string, extra: React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -212,7 +314,7 @@ export function Checkout() {
                 <header>
                   <b>{b.shop.name}</b>
                   {b.shop.sample ? <small>محل نموذج</small> : null}
-                  <span>{fmt(b.sub + b.shop.fee)}</span>
+                  <span>{fmt(b.sub + b.shop.fee - (cut.get(b.shop.id) ?? 0))}</span>
                 </header>
                 <div className="spics" aria-hidden="true">
                   {b.l.slice(0, 6).map(({ x }) => (
@@ -221,6 +323,7 @@ export function Checkout() {
                 </div>
                 <p>
                   {nItems(b.l.length)} بـ{fmt(b.sub)}
+                  {cut.get(b.shop.id) ? `، والكوبون يخصم ${fmt(cut.get(b.shop.id)!)}` : ''}
                 </p>
                 <Ship s={b.shop} sub={b.sub} />
                 <label>
@@ -256,8 +359,17 @@ export function Checkout() {
               <dt>توصيل {nShops(picked.length)}</dt>
               <dd>{fee ? fmt(fee) : 'مجاني'}</dd>
             </div>
+            {off ? (
+              <div className="minus">
+                <dt>خصم الكوبون</dt>
+                <dd>
+                  <bdi dir="ltr">-{fmt(off)}</bdi>
+                </dd>
+              </div>
+            ) : null}
           </dl>
-          {picked.length > 1 ? <Cash g={picked} /> : null}
+          <CouponBox cp={cp} set={setCp} g={picked} off={off} />
+          {picked.length > 1 ? <Cash g={picked} cut={cut} /> : null}
           {picked.some((b) => b.shop.sample) ? <p className="note">المحل النموذج للعرض: طلبه يوصل لإدارة المول للتجربة، وما تنرسل بضاعة.</p> : null}
           {fail ? (
             <p className="warn" role="alert">
@@ -266,7 +378,7 @@ export function Checkout() {
           ) : null}
           <div className="payup">
             <p className="tot">
-              <Price n={sub + fee} />
+              <Price n={sub + fee - off} />
             </p>
             <button className="btn y wide" disabled={busy || !picked.length || cfg.stop.on}>
               {cfg.stop.on ? 'الطلبات متوقفة هسه' : busy ? 'يرسل…' : 'أرسل الطلب'}
@@ -275,6 +387,9 @@ export function Checkout() {
           <p className="paid">
             <Icon n="cash" />
             الدفع نقداً لكل سائق عند الاستلام. ماكو أي مبلغ تدفعه هسه.
+          </p>
+          <p className="note agree">
+            بإرسال الطلب توافق على <Link href="/legal/terms/">شروط الاستخدام</Link> و<Link href="/legal/returns/">الإرجاع والاستبدال</Link>.
           </p>
         </aside>
       </div>

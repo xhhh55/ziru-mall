@@ -19,6 +19,8 @@ export interface Page {
   n?: (m: Me) => number | undefined;
   bad?: boolean;
 }
+/** ينتظر جواب، أو انقبل وينتظر الفلوس */
+const RETS = (m: Me): number => (m.n.rets ?? 0) + (m.n.back ?? 0);
 const BOSS: [string, Page[]][] = [
   ['', [{ h: '/', t: 'اليوم', i: 'home' }]],
   [
@@ -27,6 +29,7 @@ const BOSS: [string, Page[]][] = [
       { h: '/orders/', t: 'الطلبات', i: 'cart', p: 'orders', n: (m) => m.n.new },
       { h: '/quotes/', t: 'التسعيرات', i: 'calc', p: 'orders', n: (m) => m.n.quotes },
       { h: '/delivery/', t: 'التوصيل', i: 'truck', p: 'orders', n: (m) => m.n.wait },
+      { h: '/returns/', t: 'المرتجعات', i: 'rot', p: 'orders', n: RETS },
       { h: '/support/', t: 'الدعم', i: 'chat', p: 'support', n: (m) => m.n.tickets },
       { h: '/people/', t: 'الزبائن', i: 'me', p: 'orders' },
       { h: '/reviews/', t: 'التقييمات', i: 'star', p: 'support' },
@@ -37,6 +40,8 @@ const BOSS: [string, Page[]][] = [
     [
       { h: '/shops/', t: 'المحلات', i: 'store', p: 'catalog', n: (m) => m.n.joins },
       { h: '/products/', t: 'المنتجات', i: 'tag', p: 'catalog' },
+      { h: '/money/', t: 'حسابات المحلات', i: 'cash', p: 'owner' },
+      { h: '/coupons/', t: 'الكوبونات', i: 'cut', p: 'owner' },
     ],
   ],
   [
@@ -52,6 +57,7 @@ const BOSS: [string, Page[]][] = [
     [
       { h: '/reports/', t: 'التقارير', i: 'chart', p: 'reports' },
       { h: '/team/', t: 'الفريق والسواق', i: 'team', p: 'owner' },
+      { h: '/rules/', t: 'الشروط والنصوص', i: 'law', p: 'owner' },
       { h: '/log/', t: 'السجل', i: 'log', p: 'owner' },
     ],
   ],
@@ -64,6 +70,9 @@ const SHOP: [string, Page[]][] = [
       { h: '/orders/', t: 'الطلبات', i: 'cart', n: (m) => m.n.new },
       { h: '/quotes/', t: 'التسعيرات', i: 'calc', n: (m) => m.n.quotes },
       { h: '/products/', t: 'المنتجات', i: 'tag' },
+      { h: '/returns/', t: 'المرتجعات', i: 'rot', n: RETS },
+      { h: '/money/', t: 'حسابي ويا المول', i: 'cash' },
+      { h: '/coupons/', t: 'الكوبونات', i: 'cut' },
       { h: '/shop/', t: 'معلومات المحل', i: 'store' },
       { h: '/reviews/', t: 'التقييمات', i: 'star' },
       { h: '/reports/', t: 'التقارير', i: 'chart' },

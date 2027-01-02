@@ -57,6 +57,25 @@ export interface Contact {
   addr: string;
   hours: string;
 }
+/** شروط يلتزم بيها صاحب المول. null = بعده ما ثبّتها، فما تنوعد */
+export interface Rules {
+  /** اسم الجهة القانوني ورقم إجازتها */
+  name: string;
+  lic: string;
+  /** أيام الإرجاع: للعيب، ولتغيير الرأي (0 = ما يصير) */
+  fault: number | null;
+  back: number | null;
+  /** خلال كم يوم ترجع الفلوس */
+  days: number | null;
+  /** أجرة التوصيل ترجع إذا الغلط من المحل */
+  fee: boolean;
+  /** منو يدفع رجعة المادة السليمة */
+  pay: '' | 'buyer' | 'shop';
+  /** صفحات نصها من محاميه */
+  own: string[];
+  /** شوكت ثبّتها آخر مرة */
+  at: number;
+}
 export interface Config {
   home: { k: SectionKey; on: boolean; t: string }[];
   /** شريط فوگ الموقع */
@@ -69,11 +88,13 @@ export interface Config {
   stop: { on: boolean; t: string };
   /** محلات العرض المدموجة بالموقع مخفية، لأنها صارت بالقاعدة أو انحذفت */
   hide: boolean;
+  rules: Rules;
 }
 
 const PIC = /^(ads|pics|shops\/[\w-]{1,40})\/[\w-]{1,60}$/;
 export const okPic = (v: unknown): v is string => typeof v === 'string' && PIC.test(v);
 const tel = (v: unknown): string => (/^07\d{9}$/.test(String(v)) ? String(v) : '');
+const nday = (v: unknown, lo: number): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= 60 ? v : null);
 const user = (v: unknown): string => (typeof v === 'string' && /^[\w.]{2,40}$/.test(v) ? v : '');
 /** وين يودّي الرابط: صفحات الموقع بس، وما يطلع لبرّا أبداً */
 export function hrefOf(go: unknown): string | null {
@@ -110,6 +131,7 @@ export function cleanConfig(site: unknown): Config {
   const c = obj(r.contact);
   const st = obj(r.settings);
   const strip = obj(h.strip);
+  const ru = obj(r.rules);
   return {
     home: saved,
     strip: { on: strip.on === true && !!str(strip.t, 90).trim(), t: str(strip.t, 90).trim(), go: str(strip.go, 60) },
@@ -127,6 +149,17 @@ export function cleanConfig(site: unknown): Config {
     },
     stop: { on: st.stop === true, t: str(st.why, 160).trim() },
     hide: st.hide === true,
+    rules: {
+      name: str(ru.name, 80).trim(),
+      lic: str(ru.lic, 40).trim(),
+      fault: nday(ru.fault, 1),
+      back: nday(ru.back, 0),
+      days: nday(ru.days, 1),
+      fee: ru.fee === true,
+      pay: ru.pay === 'buyer' || ru.pay === 'shop' ? ru.pay : '',
+      own: arr(ru.own).map((x) => str(x, 10)),
+      at: Number(ru.at) || 0,
+    },
   };
 }
 /** قطاعات المادة: اللي حددته اللوحة، وإذا ماكو فحسب مكانها وقسمها */

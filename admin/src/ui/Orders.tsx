@@ -64,8 +64,8 @@ export function Orders() {
         if (r.data.length < 1000) break;
       }
       await excel(`orders-${bday()}`, 'الطلبات', [
-        ['الرقم', 'التاريخ', 'المحل', 'الحالة', 'القطاع', 'الزبون', 'الموبايل', 'العنوان', 'المواد', 'التوصيل', 'المجموع', 'السائق'],
-        ...rows.map((o) => [o.id, new Date(o.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Baghdad' }), o.data.shopName, STATUS[o.status], sectorName(o.sector), o.data.cust.name, o.data.cust.phone, o.data.cust.addr, o.data.items.map((i) => `${i.n} × ${i.q} ${i.u}`).join(' | '), o.data.fee, o.data.total, o.drv?.name ?? '']),
+        ['الرقم', 'التاريخ', 'المحل', 'الحالة', 'القطاع', 'الزبون', 'الموبايل', 'العنوان', 'المواد', 'التوصيل', 'الكوبون', 'الخصم', 'المجموع', 'رجع للزبون', 'السائق'],
+        ...rows.map((o) => [o.id, new Date(o.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Baghdad' }), o.data.shopName, STATUS[o.status], sectorName(o.sector), o.data.cust.name, o.data.cust.phone, o.data.cust.addr, o.data.items.map((i) => `${i.n} × ${i.q} ${i.u}`).join(' | '), o.data.fee, o.data.cp?.code ?? '', o.data.cp?.off ?? 0, o.data.total, o.refund, o.drv?.name ?? '']),
       ]);
     });
   const tabs: [Tab, string, number?][] = [

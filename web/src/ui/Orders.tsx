@@ -9,6 +9,7 @@ import { Empty, Price, Sheet } from './bits';
 import { slotText } from './Checkout';
 import { Icon } from './Icon';
 import { Ping } from './Ping';
+import { AskReturn, canReturn, Rets } from './Returns';
 
 const RT = ['سيئة', 'مو قدها', 'مقبولة', 'زينة', 'ممتازة'];
 const RE: Record<string, string> = { twice: 'هاي المادة مقيّمة قبل', gone: 'المحل شال هاي المادة', denied: 'ما نلكى هذا الطلب بجهازك' };
@@ -51,6 +52,7 @@ function Rate({ o, id, name, close }: { o: Order; id: string; name: string; clos
 
 function OrderCard({ o }: { o: Order }) {
   const [ask, setAsk] = useState(false);
+  const [ret, setRet] = useState(false);
   const [r, setR] = useState<{ id: string; n: string } | null>(null);
   const at = STAGES.findIndex((s) => s[0] === o.status);
   const c = orderCust(o);
@@ -108,6 +110,31 @@ function OrderCard({ o }: { o: Order }) {
           </li>
         ))}
       </ul>
+      {o.status === 'cancel' ? null : (
+        <dl className="osum">
+          <div>
+            <dt>التوصيل</dt>
+            <dd>{o.fee ? fmt(o.fee) : 'مجاني'}</dd>
+          </div>
+          {o.cp ? (
+            <div>
+              <dt>
+                خصم الكوبون <bdi dir="ltr">{o.cp.code}</bdi>
+              </dt>
+              <dd>
+                <bdi dir="ltr">-{fmt(o.cp.off)}</bdi>
+              </dd>
+            </div>
+          ) : null}
+          {o.refund ? (
+            <div>
+              <dt>رجعلك</dt>
+              <dd>{fmt(o.refund)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      )}
+      <Rets o={o} />
       <footer>
         {c ? (
           <p>
@@ -116,14 +143,19 @@ function OrderCard({ o }: { o: Order }) {
           </p>
         ) : null}
         <Price n={o.total} />
-        {o.status === 'new' ? (
+        {o.status === 'new' || o.status === 'ok' ? (
           <button type="button" className="btn k sm" onClick={() => setAsk(true)}>
             ألغِ الطلب
           </button>
         ) : null}
+        {canReturn(o) ? (
+          <button type="button" className="btn k sm" onClick={() => setRet(true)}>
+            رجّع مادة
+          </button>
+        ) : null}
         {o.local ? null : (
           <Link className="lnk" href={`/support/?o=${o.id}`}>
-            عندك مشكلة بالطلب؟
+            {o.status === 'prep' ? 'تريد تلغي؟ راسلنا قبل ما يطلع' : 'عندك مشكلة بالطلب؟'}
           </Link>
         )}
       </footer>
@@ -144,6 +176,7 @@ function OrderCard({ o }: { o: Order }) {
           </button>
         </Sheet>
       ) : null}
+      {ret ? <AskReturn o={o} close={() => setRet(false)} /> : null}
       {r ? <Rate o={o} id={r.id} name={r.n} close={() => setR(null)} /> : null}
     </article>
   );
@@ -164,7 +197,7 @@ export function Orders() {
   return (
     <div className="cart">
       <h1>طلباتي</h1>
-      {isNew ? (
+      {isNew && list.some((o) => o.status === 'new') ? (
         <p className="okay" role="status">
           <Icon n="ok" />
           {real ? 'انرسل طلبك. المحل يتصل بيك حتى يأكد الموعد.' : sent ? 'هذا طلب تجربة لمحل نموذج: وصل لإدارة المول بس، وما تنرسل بضاعة.' : 'هذا طلب تجربة: المحلات نماذج للعرض، فما وصل لأحد.'}

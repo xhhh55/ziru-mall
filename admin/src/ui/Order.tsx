@@ -9,6 +9,7 @@ import { beat, can, useAct, useLoad, useMe } from '~/lib/app';
 import { ago, DRILL, drill, NEXT, OCOLS, SLOT, STATUS, wa, type OrderRow } from '~/lib/data';
 import { db, must, rpc } from '~/lib/db';
 import { askText, Btn, copy, Empty, Field, Money, Num, Sheet, Wait } from './kit';
+import { OrderReturns } from './Returns';
 import { Icon } from './Icon';
 
 export const Tag = ({ s, late }: { s: Status; late?: boolean }) => (
@@ -221,8 +222,26 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                     <div>أجرة التوصيل</div>
                     <span className="amt">{fmt(x.data.fee)}</span>
                   </li>
+                  {x.data.cp ? (
+                    <li className="fee">
+                      <div>
+                        خصم الكوبون <bdi dir="ltr">{x.data.cp.code}</bdi>، على {x.data.cp.by === 'mall' ? 'المول' : 'المحل'}
+                      </div>
+                      <span className="amt">
+                        <bdi dir="ltr">-{fmt(x.data.cp.off)}</bdi>
+                      </span>
+                    </li>
+                  ) : null}
+                  {x.refund ? (
+                    <li className="fee">
+                      <div>رجع للزبون</div>
+                      <span className="amt">{fmt(x.refund)}</span>
+                    </li>
+                  ) : null}
                 </ul>
               </section>
+
+              {!test && x.status === 'done' ? <OrderReturns o={x} changed={() => { q.again(); changed(); }} /> : null}
 
               {boss && open ? (
                 <section className="sec">
@@ -309,6 +328,14 @@ const Receipt = ({ o }: { o: OrderRow }) => (
           <td>التوصيل</td>
           <td>{fmt(o.data.fee)}</td>
         </tr>
+        {o.data.cp ? (
+          <tr>
+            <td>خصم الكوبون {o.data.cp.code}</td>
+            <td>
+              <bdi dir="ltr">-{fmt(o.data.cp.off)}</bdi>
+            </td>
+          </tr>
+        ) : null}
         <tr className="tot">
           <td>المجموع</td>
           <td>{fmt(o.data.total)} د.ع</td>

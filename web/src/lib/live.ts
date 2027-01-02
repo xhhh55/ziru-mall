@@ -80,6 +80,11 @@ export class Live {
   mine = async (): Promise<unknown[]> => arr(await this.rpc('my_orders', { secret: this.secret ?? '' }));
   place = async (o: unknown): Promise<unknown> => this.rpc('place_order', { o, secret: this.key() });
   cancel = async (id: string): Promise<unknown> => this.rpc('cancel_order', { oid: id, secret: this.key() });
+  coupon = async (code: string): Promise<unknown> => this.rpc('check_coupon', { code, secret: this.key() });
+  askReturn = async (oid: string, r: unknown, pics: string[]): Promise<unknown> => this.rpc('ask_return', { oid, r, secret: this.secret, pics });
+  stopReturn = async (rid: number): Promise<unknown> => this.rpc('stop_return', { rid, secret: this.secret });
+  /** نص المحامي، إذا صاحب المول حط نصه */
+  law = async (): Promise<unknown> => (must(await this.c.from('site').select('val').eq('key', 'legal').maybeSingle<{ val: unknown }>()))?.val;
   rate = async (oid: string, pid: string, n: number, txt: string): Promise<unknown> => this.rpc('add_review', { oid, pid, n, txt, secret: this.secret });
   tickets = async (): Promise<unknown[]> => arr(await this.rpc('my_tickets', { secret: this.secret }));
   openTicket = async (t: unknown): Promise<unknown> => this.rpc('open_ticket', { t, secret: this.key() });

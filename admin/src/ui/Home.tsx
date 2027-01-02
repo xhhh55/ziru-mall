@@ -24,6 +24,8 @@ function todo(m: Me): [string, string, string, boolean?][] {
     [n.late, 'طلبات متأخرة أكثر من ساعة بلا رد', '/orders/?t=new', true],
     [n.issue, 'توصيلات بيها مشكلة', v ? '/orders/?t=issue' : '/delivery/', true],
     [(n.new ?? 0) - (n.late ?? 0), 'طلبات جديدة تنتظر القبول', '/orders/?t=new'],
+    [n.rets, v ? 'زبائن يريدون يرجّعون مادة' : 'طلبات إرجاع بلا جواب', '/returns/'],
+    [n.back, 'مرتجعات مقبولة تنتظر ترجع فلوسها', '/returns/'],
     [n.quotes, v ? 'زبائن ينتظرون سعرك' : 'تسعيرات بعد ما وصلها سعر', '/quotes/'],
     [v ? 0 : n.wait, 'طلبات مقبولة وبلا سائق', '/delivery/'],
     [n.tickets, v ? 'رسائل من الإدارة' : 'رسائل دعم بلا رد', '/support/'],

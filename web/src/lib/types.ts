@@ -145,6 +145,42 @@ export interface Order {
   why?: string;
   /** المحل عدّل الكميات */
   edited?: boolean;
+  /** كوبون الطلب وكم خصم */
+  cp?: { code: string; off: number };
+  /** كم رجع للزبون كله */
+  refund?: number;
+  /** طلبات الإرجاع عليه */
+  rets?: Return[];
+  /** لشوكت يكدر يرجّع: للعيب، ولتغيير الرأي */
+  till?: number;
+  mind?: number;
+  /** رقم البند ← كم رجع منه */
+  gone?: Record<string, number>;
+}
+export type Why = 'broken' | 'wrong' | 'less' | 'mind' | 'other';
+export interface Return {
+  id: number;
+  st: 'new' | 'ok' | 'done' | 'no' | 'off';
+  why: Why;
+  /** جواب المحل */
+  say: string;
+  how: '' | 'money' | 'swap';
+  paid: number;
+  t: number;
+  up: number;
+  items: { n: number; name: string; u: string; q: number }[];
+}
+/** كوبون مفحوص من الخادم */
+export interface Coupon {
+  code: string;
+  kind: 'pct' | 'sum' | 'fee';
+  val: number;
+  cap: number | null;
+  min: number;
+  /** لمحل واحد بس */
+  shop: string | null;
+  name: string;
+  till: string;
 }
 
 export type Topic = 'order' | 'product' | 'deliver' | 'pay' | 'shop' | 'other';

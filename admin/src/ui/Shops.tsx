@@ -294,6 +294,12 @@ function ShopSheet({ s, m, own, onClose, again, setPass }: { s: ShopRow; m: Memb
           <Icon n="up" />
           ارفع بضاعته من إكسل
         </Link>
+        {own && !s.demo ? (
+          <Link className="btn ghost sm" href={`/money/?id=${s.id}`}>
+            <Icon n="cash" />
+            حسابه وعمولته
+          </Link>
+        ) : null}
         <a className="btn ghost sm" href={asset(`store/?id=${s.id}`)} target="_blank" rel="noopener">
           <Icon n="eye" />
           شوفه بالموقع
