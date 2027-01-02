@@ -2,6 +2,7 @@
 // حالة اللوحة: منو داخل، شنو صلاحيته، شكو ينتظر، وشنو تغيّر هسه
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type DependencyList } from 'react';
 import { store } from '@/lib/base';
+import { siteAll } from './data';
 import { db, must, rpc, say } from './db';
 
 export type Role = 'owner' | 'staff' | 'vendor' | 'driver';
@@ -134,7 +135,8 @@ export function start(): void {
 }
 export async function enter(): Promise<void> {
   try {
-    const me = await rpc<Me>('desk');
+    /* الأقسام المضافة لازم تنعرف قبل أول شاشة. إذا ما وصلت نكمل بالأصلية */
+    const [me] = await Promise.all([rpc<Me>('desk'), siteAll().catch(() => null)]);
     set({ st: 'in', me });
     await pull();
     listen();
@@ -161,7 +163,7 @@ function listen(): void {
     ['shops', 'shops'],
     ['site', 'site'],
   ];
-  for (const [table, k] of T) ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => beat(k));
+  for (const [table, k] of T) ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => (k === 'site' ? void siteAll().catch(() => null).then(() => beat(k)) : beat(k)));
   ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, ({ new: n }) => {
     const x = n as Note;
     /* جداول التسعيرات مقفولة عن البث، فالإشعار هو اللي يخبر */

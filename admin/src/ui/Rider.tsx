@@ -2,13 +2,16 @@
 // لوحة السائق: توصيلة بعد توصيلة، زر كبير لكل خطوة
 import { useState } from 'react';
 import { fmt, qty, showPhone, when } from '@/lib/base';
+import { way } from '@/lib/geo';
+import { fullAddr } from '@/lib/zone';
 import { useAct, useApp, useLoad, useMe } from '~/lib/app';
 import { bday, dayStart, OCOLS, SLOT, wa, type OrderRow } from '~/lib/data';
 import { db, must, rpc } from '~/lib/db';
 import { askText, Btn, Empty, Field, Head, Money, Num, Seg, Sheet, Wait } from './kit';
 import { Icon } from './Icon';
 
-const map = (o: OrderRow): string => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${o.data.cust.addr}، بغداد`)}`;
+/** الزبون حدد مكانه: الطريق إله بالضبط. ما حدد: بحث عن العنوان المكتوب */
+export const map = (o: OrderRow): string => (o.data.cust.geo ? way(o.data.cust.geo) : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddr(o.data.cust))}`);
 export function Rides() {
   const me = useMe();
   const { v } = useApp();
@@ -76,7 +79,7 @@ export function Rides() {
                         </a>
                         <a className="btn ghost sm" href={map(o)} target="_blank" rel="noopener noreferrer">
                           <Icon n="pin" />
-                          الخريطة
+                          {o.data.cust.geo ? 'الطريق لبابه' : 'دوّر العنوان'}
                         </a>
                       </div>
                       {o.status === 'ship' ? (

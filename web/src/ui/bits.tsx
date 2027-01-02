@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode, type UIEvent } from 'react';
 import { asset, fmt, latin } from '@/lib/base';
-import { dims, photo, plain, plainSet, shot, shotSet, srcSet, thumb } from '@/lib/catalog';
+import { dims, groupOf, GROUPS, photo, plain, plainSet, ranged, shot, shotSet, srcSet, thumb } from '@/lib/catalog';
 import { add, inCart, toggleFav, useMall } from '@/lib/engine';
-import { own } from '@/lib/pics';
+import { deptPic, own } from '@/lib/pics';
 import { nRates, tag } from '@/lib/trust';
-import type { Offer } from '@/lib/types';
+import type { DeptKey, Offer } from '@/lib/types';
 import { Icon } from './Icon';
+import { Dabs } from './Opts';
 
-export const Price = ({ n, u, was }: { n: number; u?: string; was?: number }) => (
+export const Price = ({ n, u, was, from }: { n: number; u?: string; was?: number; from?: boolean }) => (
   <span className="price">
+    {from ? <small>من </small> : null}
     <b>{fmt(Math.round(n))}</b> د.ع{u && u !== 'قطعة' ? <small> / {u}</small> : null}
     {was && was > n ? (
       <s>
@@ -29,7 +31,8 @@ export function Pic({ x, big, alt = '', eager }: { x: Pick<Offer, 'im' | 'ph'>; 
 
 /** صورة القسم: عريضة للشاشات الكبيرة وطولية للموبايل */
 export function Scene({ k, eager, tallAt = '(max-width: 640px)', alt = '' }: { k: string; eager?: boolean; tallAt?: string; alt?: string }) {
-  const src = own(useMall().cfg, `dept.${k}`);
+  const { cat, cfg } = useMall();
+  const src = own(cfg, `dept.${k}`) ?? (k.startsWith('x') ? deptPic(cfg, cat, k) : null);
   if (src) return <img src={src} width={1600} height={1000} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" data-own="" />;
   return (
     <picture>
@@ -132,7 +135,8 @@ export function Card({ x, eager }: { x: Offer; eager?: boolean }) {
         <h3>
           <Link href={`/product/?id=${x.id}`}>{x.n}</Link>
         </h3>
-        <Price n={x.p} u={x.u} was={x.w} />
+        <Price n={x.p} u={x.u} was={x.w} from={ranged(x)} />
+        <Dabs x={x} />
         {x.rn ? <Stars r={x.r ?? 0} n={x.rn} small /> : null}
         <small data-shop={x.st !== 0 || undefined}>{x.st === 0 ? 'خلصت من المحل' : `${x.shop.name}، ${x.shop.area}`}</small>
       </div>
@@ -163,6 +167,12 @@ export function Grid({ l, children, eager = 0, wait = 0 }: { l: Offer[]; childre
   );
 }
 
+/** صورة صغيرة للقسم، وفرعه ياخذ صورة قسمه الرئيسي */
+export function DeptShot({ k }: { k: string }) {
+  const { cat, cfg } = useMall();
+  const g = GROUPS.some((x) => x.k === k) ? k : groupOf(k as DeptKey).k;
+  return <img src={deptPic(cfg, cat, g)} width={420} height={560} alt="" loading="lazy" decoding="async" />;
+}
 /** شريط الأقسام: نفسه بالسوق وبقائمة الموبايل */
 export function Board({ now, done }: { now?: string; done?: () => void }) {
   const { cat } = useMall();
@@ -174,7 +184,7 @@ export function Board({ now, done }: { now?: string; done?: () => void }) {
       {l.map((g) => (
         <li key={g.k}>
           <Link onClick={done} href={`/market/?g=${g.k}`} aria-current={now === g.k || undefined}>
-            {few ? <Scene k={g.k} tallAt="(max-width: 0px)" /> : <img src={asset(`img/c/${g.k}-s.webp`)} width={420} height={560} alt="" loading="lazy" decoding="async" />}
+            {few ? <Scene k={g.k} tallAt="(max-width: 0px)" /> : <DeptShot k={g.k} />}
             <b>{g.n}</b>
           </Link>
         </li>

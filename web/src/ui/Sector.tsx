@@ -7,6 +7,7 @@ import { cnt, fmt, nItems, nShops, store } from '@/lib/base';
 import { inSpace, sold, SPACES, uniq } from '@/lib/catalog';
 import { isSector, SECTORS, sectorsOf, type SectorKey } from '@/lib/config';
 import { add, ask, toast, useMall } from '@/lib/engine';
+import { feeTo } from '@/lib/zone';
 import { hasKit, kit, span, type KitRow } from '@/lib/kits';
 import { own, SECTOR_ROOM } from '@/lib/pics';
 import { asLine } from '@/lib/quotes';
@@ -79,7 +80,7 @@ export function Sectors({ t }: { t?: string }) {
 
 /** قائمة تجهيز المكان: تتحسب على المساحة، وتنشال وتنضاف وتنزل بالسلة سوا */
 function KitList({ k }: { k: SpaceKey }) {
-  const { cat, mode } = useMall();
+  const { cat, mode, place } = useMall();
   const router = useRouter();
   const wait = mode === 'wait' && !cat.items.length;
   const [at, lo, hi] = span(k);
@@ -99,7 +100,7 @@ function KitList({ k }: { k: SpaceKey }) {
   const have = live.filter((r) => sold(r.x));
   const sum = have.reduce((a, r) => a + r.x.p * q(r), 0);
   const shops = [...new Set(have.map((r) => r.x.shop))];
-  const fee = shops.reduce((a, s) => a + s.fee, 0);
+  const fee = shops.reduce((a, s) => a + (feeTo(s, place) ?? 0), 0);
   const flip = (key: string): void => {
     const s = new Set(off);
     if (!s.delete(key)) s.add(key);

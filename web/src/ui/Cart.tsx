@@ -1,19 +1,77 @@
 'use client';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { cnt, fmt, nItems, nShops } from '@/lib/base';
-import { applySaving, ask, byShop, saver, setQty, toast, useMall } from '@/lib/engine';
+import { optText, ranged } from '@/lib/catalog';
+import { applySaving, ask, byShop, pick, saver, setPlace, setQty, toast, useMall } from '@/lib/engine';
 import { face } from '@/lib/pics';
+import { asksGov, GOVS } from '@/lib/zone';
+import { AREAS } from './Auth';
 import { Empty, Price, Shot, Stepper } from './bits';
+import type { Offer } from '@/lib/types';
 import { Icon } from './Icon';
 import { Cash, Ship, ShopRate } from './Trust';
 
+/** منطقة التوصيل: تنسأل بس إذا محل بالسلة أجرته تفرق حسب المكان */
+function Where() {
+  const { place } = useMall();
+  const [v, setV] = useState(place.area);
+  useEffect(() => setV(place.area), [place.area]);
+  const shops = byShop().map((b) => b.shop);
+  if (!shops.some((s) => s.zones?.length)) return null;
+  return (
+    <section className="where" aria-labelledby="wh">
+      <div>
+        <h2 id="wh">وين نوصّل؟</h2>
+        <p>{place.area ? 'الأجرة محسوبة لهذا المكان.' : 'أجرة التوصيل تفرق حسب المنطقة. اكتب منطقتك حتى تنحسب.'}</p>
+      </div>
+      {asksGov(shops) || place.gov !== GOVS[0] ? (
+        <label>
+          المحافظة
+          <select value={place.gov} onChange={(e) => setPlace({ ...place, gov: e.target.value })}>
+            {GOVS.map((g) => (
+              <option key={g}>{g}</option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      <label>
+        المنطقة
+        <input
+          list="areas4"
+          value={v}
+          maxLength={40}
+          autoComplete="address-level2"
+          onChange={(e) => {
+            setV(e.target.value);
+            setPlace({ ...place, area: e.target.value });
+          }}
+          onBlur={() => setV(place.area)}
+        />
+      </label>
+      <datalist id="areas4">
+        {AREAS.map((a) => (
+          <option key={a} value={a} />
+        ))}
+      </datalist>
+    </section>
+  );
+}
+
 export function Cart() {
-  const { cfg, home, mode } = useMall();
+  const { cat, cfg, home, mode, place } = useMall();
   const g = byShop();
   if (!g.length && mode === 'wait' && home.spaces.length) return <p className="load">تنفتح السلة…</p>;
   if (!g.length) return <Empty title="سلتك فارغة" text="افتح السوق أو المحلات، وأي شي يعجبك ضيفه هنا." />;
   const sub = g.reduce((a, b) => a + b.sub, 0);
-  const fee = g.reduce((a, b) => a + b.shop.fee, 0);
+  const fee = g.reduce((a, b) => a + b.fee, 0);
+  const far = g.filter((b) => b.far && place.area);
+  const none = far.length === g.length;
+  const half = g.some((b) => b.pick);
+  const swap = (x: Offer, q: number, space: string): void => {
+    const p = x.vs ? x : cat.byId.get(x.par ?? '');
+    if (p) pick({ x: p, q, swap: { space, id: x.id } });
+  };
   const cut = saver();
   return (
     <div className="cart">
@@ -55,6 +113,7 @@ export function Cart() {
               </button>
             </section>
           ) : null}
+          <Where />
           {g.map((b, i) => (
             <section className="basket" key={b.shop.id} aria-label={`طلبك من ${b.shop.name}`}>
               <header>
@@ -78,7 +137,18 @@ export function Cart() {
                     </Link>
                     <div>
                       <Link href={`/product/?id=${x.id}`}>{x.n}</Link>
-                      <Price n={x.p} u={x.u} was={x.w} />
+                      <Price n={x.p} u={x.u} was={x.w} from={ranged(x)} />
+                      {x.vs?.length ? (
+                        <button type="button" className="lnk bad" onClick={() => swap(x, q, s.id)}>
+                          اختار {x.vs.some((v) => v.o.c) ? 'اللون' : ''}
+                          {x.vs.some((v) => v.o.c) && x.vs.some((v) => v.o.s) ? ' و' : ''}
+                          {x.vs.some((v) => v.o.s) ? 'المقاس' : ''}
+                        </button>
+                      ) : x.par && (cat.kids.get(x.par)?.length ?? 0) > 1 ? (
+                        <button type="button" className="lnk" aria-label={`بدّل ${optText(x.o)}`} onClick={() => swap(x, q, s.id)}>
+                          بدّلها
+                        </button>
+                      ) : null}
                       {x.st !== undefined && q > x.st ? <em>باقي {fmt(x.st)} بس</em> : null}
                     </div>
                     <Stepper v={q} label={`كمية ${x.n}`} set={(n) => setQty(s.id, x.id, n)} />
@@ -97,7 +167,7 @@ export function Cart() {
                   </li>
                 ))}
               </ul>
-              <Ship s={b.shop} sub={b.sub} />
+              <Ship b={b} area={place.area} />
               {b.shop.min && b.sub < b.shop.min ? (
                 <p className="warn">
                   باقي {fmt(b.shop.min - b.sub)} د.ع لأقل طلب، والمحل ممكن يعتذر. <Link href={`/store/?id=${b.shop.id}`}>كمّل من نفس المحل</Link>
@@ -105,10 +175,10 @@ export function Cart() {
               ) : null}
               <footer>
                 <span>
-                  {fmt(b.sub)} بضاعة + {b.shop.fee ? `${fmt(b.shop.fee)} توصيل` : 'توصيل مجاني'}
+                  {fmt(b.sub)} بضاعة{b.far && place.area ? '' : ` + ${b.fee ? `${fmt(b.fee)} توصيل` : 'توصيل مجاني'}`}
                 </span>
                 <p>
-                  تدفع لسائق المحل <Price n={b.sub + b.shop.fee} />
+                  تدفع لسائق المحل <Price n={b.sub + b.fee} />
                 </p>
               </footer>
             </section>
@@ -123,9 +193,10 @@ export function Cart() {
             </div>
             <div>
               <dt>توصيل {nShops(g.length)}</dt>
-              <dd>{fee ? fmt(fee) : 'مجاني'}</dd>
+              <dd>{fee ? fmt(fee) : none ? 'ما يوصل' : 'مجاني'}</dd>
             </div>
           </dl>
+          {far.length ? <p className="warn">{far.map((b) => b.shop.name).join('، ')}: ما يوصل إلى {place.area}. بدّل المنطقة أو شيل مواده.</p> : null}
           {g.length > 1 ? (
             <details className="cashd">
               <summary>كم أحضّر لكل محل؟</summary>
@@ -136,9 +207,17 @@ export function Cart() {
             <p className="tot">
               <Price n={sub + fee} />
             </p>
-            <Link className="btn y wide" href="/checkout/">
-              كمّل الطلب
-            </Link>
+            {half ? (
+              <p className="warn">بعد ما اخترت لون أو مقاس مادة بسلتك. اختارها وكمّل.</p>
+            ) : none ? (
+              <button type="button" className="btn y wide" disabled>
+                ما يوصل لمنطقتك
+              </button>
+            ) : (
+              <Link className="btn y wide" href="/checkout/">
+                كمّل الطلب
+              </Link>
+            )}
           </div>
           <Link className="lnk" href="/quote/?new=1" onClick={() => ask({ lines: g.flatMap((b) => b.l).map(({ x, q }) => ({ n: x.n, q, u: x.u, d: x.d, i: x.id })) })}>
             خلي محلات ثانية تسعّرها

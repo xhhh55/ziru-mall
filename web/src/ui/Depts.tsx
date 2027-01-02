@@ -12,10 +12,12 @@ import { Icon } from './Icon';
 const ORDER = ['home', 'surface', 'power', 'water', 'yard', 'open', 'pro', 'air', 'base'];
 /** شكل اللوحة لكل عدد أقسام: f يملي الصف، w نصه، t ربعه. ولا عدد يخلي فراغ */
 const SHAPE = ['', 'f', 'ww', 'wtt', 'tttt', 'wttww', 'wttttw', 'wtttttt', 'wttttwww', 'wttttwwtt'];
+/* أكثر من تسعة: كل شكل يكمل صفوفه، فينرصّون ورا بعض */
+const shape = (n: number): string => (n < 10 ? SHAPE[n]! : SHAPE[9] + shape(n - 9));
 
 export function Depts() {
   const { cat, mode } = useMall();
-  const l = ORDER.flatMap((k) => cat.groups.find((g) => g.k === k) ?? []);
+  const l = [...ORDER.flatMap((k) => cat.groups.find((g) => g.k === k) ?? []), ...cat.groups.filter((g) => !ORDER.includes(g.k))];
   if (!cat.items.length && mode !== 'wait') return null;
   return (
     <section className="depts" aria-labelledby="dp">
@@ -25,7 +27,7 @@ export function Depts() {
       <ul>
         {l.map((g, i) => {
           const { k } = g;
-          const s = SHAPE[l.length]![i];
+          const s = shape(l.length)[i];
           const n = uniq(
             cat,
             cat.items.filter((x) => g.l.includes(x.d)),

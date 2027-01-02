@@ -25,6 +25,8 @@ export function Sheet({ title, say, onClose, children, foot, wide, dirty }: { ti
       data-wide={wide || undefined}
       aria-labelledby={id}
       onCancel={(e) => {
+        /* سدّ نافذة اختيار الصورة يطلع بنفس الحدث، وهو مو سدّ للورقة */
+        if (e.target !== ref.current) return;
         e.preventDefault();
         void shut();
       }}

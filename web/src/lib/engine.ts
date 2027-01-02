@@ -4,13 +4,14 @@
 import { useSyncExternalStore } from 'react';
 import { HOUSE_ADS } from './ads';
 import { arr, latin, num, obj, store, str, uid } from './base';
-import { build, cleanShop, guessSpace, isDept, isSpace, SPACES, type Catalog } from './catalog';
+import { build, cleanShop, guessSpace, isDept, isSpace, setDepts, SPACES, type Catalog } from './catalog';
 import { cleanConfig, hrefOf, isSector, type Config, type SectorKey } from './config';
 import { MEDIA, pull } from './api';
 import type { Live } from './live';
 import { poll } from './poll';
+import { feeTo, GOVS, HOME } from './zone';
 import { cleanQuote, draft, split, type Draft, type Pick_, type Quote } from './quotes';
-import type { Account, Ad, Address, Coupon, Customer, Home, Notice, Offer, Order, OrderLine, Return, Shop, Space, SpaceKey, Status, Ticket, Topic, Why } from './types';
+import type { Account, Ad, Address, Coupon, Customer, Geo, Home, Notice, Offer, Order, OrderLine, Place, Return, Shop, Space, SpaceKey, Status, Ticket, Topic, Why } from './types';
 
 interface State {
   /** wait: قبل ما توصل البضاعة. on: متصل. off: بلا اتصال، بالبضاعة المحفوظة أو بمحلات النموذج إذا ماكو */
@@ -28,13 +29,15 @@ interface State {
   notes: Notice[];
   tickets: Ticket[];
   quotes: Quote[];
+  /** وين نوصّل: من عنوانه، أو اللي اختاره بالسلة. المنطقة فارغة = بعد ما نعرف */
+  place: Place;
 }
 
 const H0 = (): Home => ({ name: 'سلتي', wall: 'brick', spaces: [] });
 /* الصفحة تبدي بلا محلات: ما نعرض محل قبل ما نتأكد إنه موجود */
 const cat0 = build([], true);
 const cfg0 = cleanConfig({});
-const blank = (): State => ({ mode: 'wait', cat: cat0, cfg: cfg0, ads: HOUSE_ADS, home: H0(), fav: new Set(), acct: null, guest: false, orders: {}, my: [], notes: [], tickets: [], quotes: [] });
+const blank = (): State => ({ mode: 'wait', cat: cat0, cfg: cfg0, ads: HOUSE_ADS, home: H0(), fav: new Set(), acct: null, guest: false, orders: {}, my: [], notes: [], tickets: [], quotes: [], place: { gov: HOME, area: '' } });
 const S = blank();
 /** نفس اللي انكتب بالصفحة وقت البناء. أي جزء يصحى متأخر يبدي منه، وبعدها ياخذ بيانات الزبون */
 const S0: Readonly<State> = blank();
@@ -82,7 +85,35 @@ export const useToast = (): Toast | null =>
     () => null,
   );
 
+/* ---------- اختيار اللون والمقاس ---------- */
+export interface Pick1 {
+  x: Offer;
+  q: number;
+  /** سطر بالسلة يتبدل بالخيار الجديد */
+  swap?: { space: string; id: string };
+}
+let pickNow: Pick1 | null = null;
+const pickSubs = new Set<() => void>();
+export function pick(p: Pick1 | null): void {
+  pickNow = p;
+  pickSubs.forEach((f) => f());
+}
+export const usePick = (): Pick1 | null =>
+  useSyncExternalStore(
+    (f) => {
+      pickSubs.add(f);
+      return () => pickSubs.delete(f);
+    },
+    () => pickNow,
+    () => null,
+  );
+
 /* ---------- تنظيف البيانات المخزونة ---------- */
+/** داخل العراق بس، مثل فحص القاعدة */
+export const cleanGeo = (v: unknown): Geo | null => {
+  const [a, b] = arr(v);
+  return typeof a === 'number' && typeof b === 'number' && a >= 29 && a <= 37.5 && b >= 38.7 && b <= 48.7 ? [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5] : null;
+};
 const qty = (n: unknown): number => num(n, 0, 99999);
 function cleanHome(v: unknown): Home {
   const h = obj(v);
@@ -131,6 +162,8 @@ const cleanCust = (v: unknown): Customer => {
     day: num(c.day),
     slot: slot === 'am' || slot === 'pm' || slot === 'ev' ? slot : '',
     note: str(c.note, 200),
+    ...(c.area ? { area: str(c.area, 40), gov: str(c.gov || HOME, 20) } : {}),
+    ...(cleanGeo(c.geo) ? { geo: cleanGeo(c.geo)! } : {}),
   };
 };
 const WHYS: Why[] = ['broken', 'wrong', 'less', 'mind', 'other'];
@@ -200,15 +233,16 @@ export const cleanAddr = (v: unknown): Address => {
   const a = obj(v);
   return {
     n: str(a.n || a.area, 20),
-    gov: str(a.gov || 'بغداد', 20),
+    gov: GOVS.includes(String(a.gov)) ? String(a.gov) : HOME,
     area: str(a.area, 40),
     st: str(a.st, 40),
     house: str(a.house, 12),
     mark: str(a.mark, 120),
     floor: FLOORS.includes(String(a.floor)) ? String(a.floor) : FLOORS[0]!,
+    ...(cleanGeo(a.geo) ? { geo: cleanGeo(a.geo)! } : {}),
   };
 };
-export const addrLine = (a: Address): string => [a.gov !== 'بغداد' ? a.gov : '', a.area, a.st, a.house && `دار ${a.house}`, a.mark].filter(Boolean).join('، ').slice(0, 190);
+export const addrLine = (a: Address): string => [a.gov !== HOME ? a.gov : '', a.area, a.st, a.house && `دار ${a.house}`, a.mark].filter(Boolean).join('، ').slice(0, 190);
 export const okMail = (m: string): boolean => /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(m);
 function cleanAcct(phone: string, ok: boolean, v: unknown): Account {
   const { name, email, phone2, kind, addrs, phone: _p, ...rest } = obj(v);
@@ -283,17 +317,29 @@ export interface Line {
 }
 export const lines = (home: Home = S.home): Line[] =>
   home.spaces.filter((s) => !s.off).flatMap((s) => Object.entries(s.items).flatMap(([id, q]) => (S.cat.byId.has(id) ? [{ x: S.cat.byId.get(id)!, q, s }] : [])));
-export const inCart = (id: string, home: Home = S.home): number => home.spaces.reduce((a, s) => a + (s.items[id] ?? 0), 0);
+/** كم بالسلة منها، ومن كل ألوانها ومقاساتها */
+export const inCart = (id: string, home: Home = S.home): number => {
+  const ids = [id, ...(S.cat.kids.get(id) ?? []).map((k) => k.id)];
+  return home.spaces.reduce((a, s) => a + ids.reduce((b, i) => b + (s.items[i] ?? 0), 0), 0);
+};
 export interface Basket {
   shop: Shop;
   l: Line[];
   sub: number;
+  /** أجرة التوصيل لهذا العنوان */
+  fee: number;
+  /** المحل ما يوصل لهذا العنوان */
+  far: boolean;
+  /** مادة بعده ما اختار لونها أو مقاسها */
+  pick: boolean;
 }
 /** السلة مجمّعة حسب المحل: كل محل يستلم طلبه بس */
-export function byShop(): Basket[] {
+export function byShop(at: Place = S.place): Basket[] {
   const m = new Map<string, Basket>();
   for (const r of lines()) {
-    const g = m.get(r.x.shop.id) ?? { shop: r.x.shop, l: [], sub: 0 };
+    const f = feeTo(r.x.shop, at);
+    const g = m.get(r.x.shop.id) ?? { shop: r.x.shop, l: [], sub: 0, fee: f ?? 0, far: f === null, pick: false };
+    if (r.x.vs) g.pick = true;
     g.l.push(r);
     g.sub += r.x.p * r.q;
     m.set(r.x.shop.id, g);
@@ -309,8 +355,17 @@ function spaceFor(x: Offer): Space {
   return s;
 }
 export function add(id: string, q = 1, quiet = false): void {
-  const x = S.cat.byId.get(id);
+  let x = S.cat.byId.get(id);
   if (!x) return;
+  const kids = S.cat.kids.get(id);
+  if (kids) {
+    const have = kids.filter((k) => k.st !== 0);
+    /* اختيار واحد بس، أو إضافة مجموعة كاملة: الأرخص من الموجود، ويبدّله من السلة */
+    if (have.length && !quiet && kids.length > 1) return pick({ x, q });
+    x = [...(have.length ? have : kids)].sort((a, b) => a.p - b.p)[0]!;
+    if (!x) return toast('خلصت من المحل');
+    id = x.id;
+  }
   if (x.st === 0) return toast(`${x.n} خلصت من المحل`);
   const s = spaceFor(x);
   s.items = { ...s.items, [id]: qty((s.items[id] ?? 0) + q) };
@@ -350,7 +405,7 @@ export function saver(): Saving | null {
     });
     let low = 0;
     for (const [s, v] of m) {
-      c += s.fee;
+      c += feeTo(s, S.place) ?? 1e7;
       if (s.min && v < s.min) low++;
     }
     return { c, low };
@@ -439,6 +494,19 @@ async function syncFav(l: Live): Promise<void> {
   void flushFav();
 }
 
+/* ---------- وين نوصّل ---------- */
+export function setPlace(p: Place): void {
+  S.place = { gov: GOVS.includes(p.gov) ? p.gov : HOME, area: p.area.trim().slice(0, 40) };
+  store.set('zm_place', S.place);
+  emit();
+}
+/** آخر منطقة اختارها، وإذا ماكو فأول عنوان عنده */
+function locate(): void {
+  const p = obj(store.get('zm_place'));
+  const a = addresses()[0];
+  S.place = p.area ? { gov: GOVS.includes(String(p.gov)) ? String(p.gov) : HOME, area: str(p.area, 40) } : a ? { gov: a.gov, area: a.area } : { gov: HOME, area: '' };
+}
+
 /* ---------- الحساب ---------- */
 export const addresses = (): Address[] =>
   S.acct?.addrs.length
@@ -468,6 +536,7 @@ function enter(l: Live): void {
   if (!l.me) return;
   S.acct = cleanAcct(l.me.phone, true, l.me.data);
   store.set('zm_in', 1);
+  locate();
   syncCart(l.me.cart);
   void syncFav(l).catch((e: unknown) => console.warn(e));
   void loadNotes();
@@ -503,7 +572,7 @@ export async function signOut(): Promise<void> {
     await pushCart();
     await live?.out(true);
   }
-  for (const k of ['tsh_acct', 'tsh_cust', 'tsh_addrs', 'zm_in', 'zm_seen', 'zm_quote', ...(a?.ok ? ['tsh_home', 'tsh_fav', 'tsh_favp', 'tsh_favu', 'tsh_myorders', 'tsh_info', 'zm_q'] : [])]) store.del(k);
+  for (const k of ['tsh_acct', 'tsh_cust', 'tsh_addrs', 'zm_place', 'zm_in', 'zm_seen', 'zm_quote', ...(a?.ok ? ['tsh_home', 'tsh_fav', 'tsh_favp', 'tsh_favu', 'tsh_myorders', 'tsh_info', 'zm_q'] : [])]) store.del(k);
 }
 export async function deleteAccount(): Promise<void> {
   await live?.drop();
@@ -532,8 +601,8 @@ export const offOf = (c: Coupon, goods: number, fee: number): number =>
 export function couponFor(c: Coupon | null, g: Basket[]): Map<string, number> {
   if (!c) return new Map();
   const l = g
-    .filter((b) => !b.shop.local && (!c.shop || c.shop === b.shop.id) && b.sub >= c.min)
-    .map((b): [string, number] => [b.shop.id, offOf(c, b.sub, b.shop.fee)])
+    .filter((b) => !b.shop.local && !b.far && (!c.shop || c.shop === b.shop.id) && b.sub >= c.min)
+    .map((b): [string, number] => [b.shop.id, offOf(c, b.sub, b.fee)])
     .filter((x) => x[1] > 0);
   return new Map(c.kind === 'sum' ? l.sort((a, b) => b[1] - a[1]).slice(0, 1) : l);
 }
@@ -555,12 +624,10 @@ export async function checkCoupon(code: string): Promise<Coupon | string> {
 export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, notes: Record<string, string>, sector: SectorKey, cp: Coupon | null = null): Promise<Placed> {
   const out: Placed = { made: [], bad: [], why: '' };
   const info = obj(store.get('tsh_info'));
-  const cut = couponFor(
-    cp,
-    byShop().filter((g) => !skip.has(g.shop.id)),
-  );
-  for (const g of byShop()) {
-    if (skip.has(g.shop.id)) continue;
+  const at: Place = { gov: cust.gov ?? HOME, area: cust.area ?? '' };
+  const go = byShop(at).filter((g) => !skip.has(g.shop.id) && !g.far && !g.pick);
+  const cut = couponFor(cp, go);
+  for (const g of go) {
     const now = Date.now();
     const off = cut.get(g.shop.id) ?? 0;
     const o: Order = {
@@ -568,8 +635,8 @@ export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, 
       shopId: g.shop.id,
       shopName: g.shop.name,
       items: g.l.map((r) => ({ n: r.x.n, u: r.x.u, p: r.x.p, q: r.q, d: r.x.d, i: r.x.id, r: r.s.n })),
-      fee: g.shop.fee,
-      total: g.sub + g.shop.fee - off,
+      fee: g.fee,
+      total: g.sub + g.fee - off,
       status: 'new',
       created: now,
       hist: [{ s: 'new', t: now }],
@@ -581,7 +648,7 @@ export async function checkout(cust: Omit<Customer, 'note'>, skip: Set<string>, 
     };
     try {
       if (!o.local) {
-        const k = JSON.stringify([o.shopId, o.items, o.cust, o.cp]);
+        const k = JSON.stringify([o.shopId, o.items, o.cust, o.cp, o.fee]);
         o.id = tries.get(k) ?? o.id;
         tries.set(k, o.id);
         const saved = cleanOrder(await (await ready).place(off ? { ...o, cp: cp!.code, off } : o));
@@ -684,7 +751,8 @@ export async function sayTicket(id: number, text: string): Promise<void> {
   await (await ready).sayTicket(id, text);
   await loadTickets();
 }
-export const reviews = async (product: string): Promise<Awaited<ReturnType<Live['reviews']>>> => (await ready).reviews(product);
+/** تقييمات المادة وكل ألوانها ومقاساتها */
+export const reviews = async (product: string): Promise<Awaited<ReturnType<Live['reviews']>>> => (await ready).reviews([product, ...(S.cat.kids.get(product) ?? []).map((k) => k.id)]);
 /* ---------- تسعيرة المشروع ---------- */
 /** جهاز ما طلب تسعيرة قبل ما يسأل الخادم عنها */
 const asked = (): boolean => !!store.get('zm_q') || !!live?.me;
@@ -718,7 +786,7 @@ export async function closeQuote(id: string): Promise<void> {
   await loadQuotes();
 }
 /** كل محل اختاره الزبون يصير إله طلب، بسعر عرضه */
-export async function takeOffers(q: Quote, p: Pick_, c: Pick<Customer, 'addr' | 'floor' | 'day' | 'slot'>): Promise<string[]> {
+export async function takeOffers(q: Quote, p: Pick_, c: Pick<Customer, 'addr' | 'floor' | 'day' | 'slot' | 'geo'>): Promise<string[]> {
   const picks = split(q, p).parts.map((x) => ({ o: x.o.id, t: x.o.total, l: x.l.map((i) => i + 1) }));
   const made = (await (await ready).takeOffers(q.id, picks, { ...c, note: '' })).map(cleanOrder).filter((o): o is Order => !!o);
   const info = obj(store.get('tsh_info'));
@@ -736,7 +804,7 @@ export async function takeOffers(q: Quote, p: Pick_, c: Pick<Customer, 'addr' | 
 }
 /** التنبيه على الجهاز: الاشتراك يروح للقاعدة ويا رمز هذا الجهاز */
 export const pushKey = async (): Promise<string> => (await ready).pushKey();
-export const pushMe = async (s: unknown): Promise<void> => void (await (await ready).pushMe(s));
+export const pushMe = async (s: unknown, news: boolean | null = null): Promise<void> => void (await (await ready).pushMe(s, news));
 export const pushStop = async (e: string): Promise<void> => void (await (await ready).pushStop(e));
 async function pullOrders(): Promise<void> {
   if (!live?.known) return;
@@ -811,9 +879,14 @@ const ready = new Promise<Live>((y, n) => {
 });
 ready.catch(() => undefined);
 
-function site(v: unknown, media: string, list: Shop[]): void {
+/** الإعدادات أول: الأقسام المضافة لازم تنعرف قبل ما تنقرا بضاعتها */
+function site(v: unknown, media: string, shops: unknown): void {
   const r = obj(v);
   S.cfg = cleanConfig(r);
+  setDepts(S.cfg.depts);
+  const list = arr(shops)
+    .map((s) => cleanShop(s, media))
+    .filter((s): s is Shop => !!s);
   S.cat = build(list, S.cfg.hide);
   const off = new Set(arr(obj(r.ads).off).map(String));
   const house = HOUSE_ADS.filter((a) => !off.has(a.id));
@@ -854,6 +927,7 @@ export function start(): void {
   }
   S.guest = !!store.get('zm_in');
   S.acct = localAccount();
+  locate();
   goods();
   emit();
   void connect().catch((e: unknown) => {
@@ -866,13 +940,7 @@ export function start(): void {
 function goods(): void {
   let v = 0;
   const take = (r: Record<string, unknown>): void => {
-    site(
-      r.site,
-      MEDIA,
-      arr(r.shops)
-        .map((s) => cleanShop(s, MEDIA))
-        .filter((s): s is Shop => !!s),
-    );
+    site(r.site, MEDIA, r.shops);
     v = num(r.v, 0, 1e15);
     has = true;
   };

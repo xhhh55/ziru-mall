@@ -415,7 +415,7 @@ function Offer({ q, shop, boss, old, onClose, done }: { q: Row; shop: { id: stri
   /* بضاعة المحل من نفس الأقسام: المادة اللي عنده بالضبط ينكتب سعرها وحده */
   const own = useLoad(async () => {
     const depts = [...new Set(q.lines.flatMap((l) => (l.d ? [l.d] : [])))];
-    const l = depts.length ? (must(await db().from('products').select('id,name,price,unit,dept,stock').eq('shop_id', sid).in('dept', depts).order('name').limit(400)) as Own[]) : [];
+    const l = depts.length ? (must(await db().from('products').select('id,name,price,unit,dept,stock').eq('shop_id', sid).eq('kids', 0).in('dept', depts).order('name').limit(400)) as Own[]) : [];
     if (!old)
       setP((v) =>
         v.map((x, i) => {

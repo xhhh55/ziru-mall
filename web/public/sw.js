@@ -2,7 +2,7 @@
 // الصفحات من النت أول (والمحفوظ إذا تأخر)، ملفات البناء من الذاكرة لأن أسماءها تتغير ويا كل نسخة، والصور تنعرض فوراً وتتجدد بهدوء.
 // أسعار السوق والطلبات تجي من القاعدة، وهذا الملف ما يمسّها أبداً.
 /** يزيد رقم إذا تبدلت صور بنفس أساميها، حتى الذاكرة القديمة تنشال مرة وحدة */
-const V='zm8';
+const V='zm9';
 const PAGES = `${V}-p`;
 const FILES = `${V}-f`;
 const PICS = `${V}-i`;
@@ -76,7 +76,14 @@ self.addEventListener('fetch', (e) => {
 });
 
 /* إشعار الزبون: وصل عرض، تغير طلب، أو رد عليه الدعم */
-const go = (d) => (d.kind === 'quote' ? `quote/?id=${encodeURIComponent(d.ref || '')}` : d.kind === 'ticket' ? 'support/' : d.kind === 'status' || d.kind === 'cancel' || d.kind === 'return' ? 'orders/' : 'account/');
+/* إشعار العروض يفتح صفحة من الموقع بس، نفس قائمة hrefOf */
+const NEWS = { studio: 'studio.html', stores: 'stores/', market: 'market/', deals: 'market/?off=1', atelier: 'atelier/', calculator: 'calculator/', support: 'support/', quote: 'quote/?new=1' };
+const AT = { item: 'product/?id=', shop: 'store/?id=', dept: 'market/?d=', space: 'market/?s=', sector: 'sector/?k=' };
+const news = (r) => {
+  const [, t, id] = /^(item|shop|dept|space|sector)-([\w-]{1,40})$/.exec(r || '') ?? [];
+  return t ? AT[t] + id : Object.hasOwn(NEWS, r) ? NEWS[r] : 'home/';
+};
+const go = (d) => (d.kind === 'news' ? news(d.ref) : d.kind === 'quote' ? `quote/?id=${encodeURIComponent(d.ref || '')}` : d.kind === 'ticket' ? 'support/' : d.kind === 'status' || d.kind === 'cancel' || d.kind === 'return' ? 'orders/' : 'account/');
 self.addEventListener('push', (e) => {
   let d = {};
   try {

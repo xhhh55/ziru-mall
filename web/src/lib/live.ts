@@ -95,10 +95,11 @@ export class Live {
   takeOffers = async (qid: string, picks: unknown, c: unknown): Promise<unknown[]> => arr(await this.rpc('take_offers', { qid, picks, c, secret: this.secret }));
   closeQuote = async (qid: string): Promise<unknown> => this.rpc('close_quote', { qid, secret: this.secret });
   pushKey = async (): Promise<string> => str((await invoke(this.c, 'push', { do: 'key' })).key, 200);
-  pushMe = async (s: unknown): Promise<unknown> => this.rpc('push_me', { s, secret: this.secret });
+  /** news: يريد إشعار العروض؟ null ما يغيّر اختياره */
+  pushMe = async (s: unknown, news: boolean | null): Promise<unknown> => this.rpc('push_me', { s, secret: news ? this.key() : this.secret, ...(news === null ? {} : { nw: news }) });
   pushStop = async (e: string): Promise<unknown> => this.rpc('push_stop', { e, secret: this.secret });
-  reviews = async (product: string): Promise<{ id: number; name: string; stars: number; body: string; reply: string }[]> =>
-    arr(must(await this.c.from('reviews').select('id,name,stars,body,reply').eq('product_id', product).eq('hidden', false).order('created_at', { ascending: false }).limit(20)))
+  reviews = async (ids: string[]): Promise<{ id: number; name: string; stars: number; body: string; reply: string }[]> =>
+    arr(must(await this.c.from('reviews').select('id,name,stars,body,reply').in('product_id', ids).eq('hidden', false).order('created_at', { ascending: false }).limit(20)))
       .map(obj)
       .map((r) => ({ id: num(r.id), name: str(r.name, 40), stars: num(r.stars, 1, 5), body: str(r.body, 300), reply: str(r.reply, 300) }));
   notes = async (): Promise<unknown[]> => arr(must(await this.c.from('notifications').select('id,kind,ref,title,body,read,created_at').order('id', { ascending: false }).limit(30)));

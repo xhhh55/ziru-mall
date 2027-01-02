@@ -2,7 +2,7 @@
 // التنبيه على موبايل الزبون، والمول على شاشته
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { toast } from '@/lib/engine';
-import { canInstall, install, installed, ios, onInstall, pushOff, pushOn, pushState, type PushState } from '@/lib/push';
+import { canInstall, install, installed, ios, newsSet, onInstall, pushOff, pushOn, pushState, wantsNews, type PushState } from '@/lib/push';
 import { Sheet } from './bits';
 import { Icon } from './Icon';
 
@@ -34,7 +34,7 @@ export function Ping({ t }: { t: string }) {
       ) : st === 'off' ? (
         <>
           <p>{t}</p>
-          <button type="button" className="btn k" disabled={busy} onClick={() => go(pushOn)}>
+          <button type="button" className="btn k" disabled={busy} onClick={() => go(() => pushOn())}>
             نبّهني
           </button>
         </>
@@ -42,6 +42,58 @@ export function Ping({ t }: { t: string }) {
         <p>المتصفح مانع إشعارات المول. فكّها من إعدادات الموقع بالمتصفح.</p>
       ) : (
         <p>{t} على الآيفون لازم أول تضيف المول لشاشتك: زر المشاركة، وبعده «إضافة إلى الشاشة الرئيسية»، وافتحه من هناك.</p>
+      )}
+    </div>
+  );
+}
+
+/** إشعار العروض: مطفي لحد ما الزبون يشغّله بنفسه، وينطفي من نفس المكان */
+export function News() {
+  const [st, setSt] = useState<PushState>('none');
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(
+    () =>
+      void pushState().then(
+        (s) => {
+          setSt(s);
+          setOn(s === 'on' && wantsNews());
+        },
+        () => undefined,
+      ),
+    [],
+  );
+  if (st === 'none') return null;
+  const flip = (): void => {
+    setBusy(true);
+    newsSet(!on)
+      .then((s) => {
+        setSt(s);
+        setOn(s === 'on' && wantsNews());
+        if (s === 'on') toast(on ? 'وقّفنا إشعار العروض' : 'نخبرك من تنزل عروض');
+      })
+      .catch((e: unknown) => {
+        console.warn(e);
+        toast('ما انحفظ. جرّب مرة ثانية');
+      })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="ping news">
+      <Icon n="tag" />
+      {st === 'blocked' ? (
+        <p>المتصفح مانع إشعارات المول. فكّها من إعدادات الموقع بالمتصفح.</p>
+      ) : st === 'home' ? (
+        <p>تريد نخبرك من تنزل عروض؟ على الآيفون ضيف المول لشاشتك أول، وشغّلها من هناك.</p>
+      ) : (
+        <>
+          <p>
+            <b>عروض المول</b> إشعار على هذا الجهاز من تنزل عروض. وتطفيه شوكت ما تريد.
+          </p>
+          <button type="button" className={on ? 'btn' : 'btn k'} aria-pressed={on} disabled={busy} onClick={flip}>
+            {on ? 'وقّفها' : 'شغّلها'}
+          </button>
+        </>
       )}
     </div>
   );

@@ -53,7 +53,7 @@ export function Reports() {
   const [from, setFrom] = useState(back(29));
   const [to, setTo] = useState(bday());
   const [shop, setShop] = useState('');
-  const [, run] = useAct();
+  const [busy, run] = useAct();
   const a = span === 'x' ? from : back(Number(span) - 1);
   const b = span === 'x' ? to : bday();
   const sl = useLoad(async () => (boss && can(me, 'catalog') ? shops() : []), [boss]);
@@ -76,6 +76,9 @@ export function Reports() {
       <Head t="التقارير" say="المبيعات = كل الطلبات عدا الملغية، ويا أجرة التوصيل، وبعد الخصم واللي رجع.">
         <Btn className="ghost" i="save" disabled={!q.d} onClick={() => q.d && down(q.d)}>
           نزّلها إكسل
+        </Btn>
+        <Btn className="ghost" i="print" busy={busy} disabled={!q.d} onClick={() => q.d && void run(async () => (await import('~/lib/papers')).reportPdf({ d: q.d!, a, b, name: me.shop?.name ?? sl.d?.find((s) => s.id === shop)?.name ?? '' }))}>
+          تقرير PDF
         </Btn>
       </Head>
       <div className="tools">

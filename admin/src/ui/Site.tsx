@@ -3,21 +3,24 @@
 import { useEffect, useState } from 'react';
 import { asset, digits, phone } from '@/lib/base';
 import { cleanConfig, SECTIONS, SECTORS, type Config, type Contact } from '@/lib/config';
+import { BASE_GROUPS, DEPTS } from '@/lib/catalog';
+import type { Extra } from '@/lib/types';
 import { useAct, useApp, useLoad } from '~/lib/app';
-import { shops } from '~/lib/data';
-import { db, must, Oops } from '~/lib/db';
-import { ask, Btn, Field, Head, Seg, Switch, Wait } from './kit';
+import { shops, siteAll } from '~/lib/data';
+import { media, Oops, rpc, wipe } from '~/lib/db';
+import { ask, Btn, Empty, Field, Head, Seg, Sheet, Switch, Wait } from './kit';
 import { GoPick, siteGet, siteSet } from './Ads';
 import { Icon } from './Icon';
+import { useUpload } from './Photo';
 
-type Tab = 'home' | 'sectors' | 'contact' | 'stop';
+type Tab = 'home' | 'depts' | 'sectors' | 'contact' | 'stop';
 const TABS: [Tab, string][] = [
   ['home', 'الصفحة الرئيسية'],
+  ['depts', 'الأقسام'],
   ['sectors', 'سكني، تجاري، خدمي'],
   ['contact', 'التواصل'],
   ['stop', 'استلام الطلبات'],
 ];
-export const siteAll = async (): Promise<Config> => cleanConfig(Object.fromEntries((must(await db().from('site').select('key,val')) as { key: string; val: unknown }[]).map((r) => [r.key, r.val])));
 
 export function SitePage() {
   const { v } = useApp();
@@ -35,7 +38,7 @@ export function SitePage() {
       <Wait q={q}>
         {(c) => (
           <div className="narrow">
-            {tab === 'home' ? <HomeTab c={c} again={q.again} /> : tab === 'sectors' ? <Sectors c={c} again={q.again} /> : tab === 'contact' ? <ContactTab c={c} again={q.again} /> : <Stop c={c} again={q.again} />}
+            {tab === 'home' ? <HomeTab c={c} again={q.again} /> : tab === 'depts' ? <Depts c={c} again={q.again} /> : tab === 'sectors' ? <Sectors c={c} again={q.again} /> : tab === 'contact' ? <ContactTab c={c} again={q.again} /> : <Stop c={c} again={q.again} />}
           </div>
         )}
       </Wait>
@@ -134,6 +137,148 @@ function HomeTab({ c, again }: P) {
         </button>
       </div>
     </>
+  );
+}
+/* ---------- الأقسام ---------- */
+/** نقرا القائمة من جديد قبل كل حفظ، حتى ما نمسح قسم ضافه واحد ثاني */
+async function putDepts(f: (l: Extra[]) => Extra[]): Promise<void> {
+  const { depts } = await siteAll();
+  try {
+    await rpc('set_depts', { l: f(depts) });
+  } catch (e) {
+    if (e && typeof e === 'object' && 'message' in e && e.message === 'used') throw new Oops('القسم بيه مواد. انقلها لقسم ثاني من صفحة المنتجات وبعدين احذفه');
+    throw e;
+  }
+  await siteAll();
+}
+function Depts({ c, again }: P) {
+  const [at, setAt] = useState<Extra | 'new' | null>(null);
+  return (
+    <section className="sec">
+      <header>
+        <h3>أقسام ضفتها إنت</h3>
+        <Btn y i="plus" className="sm" onClick={() => setAt('new')}>
+          قسم جديد
+        </Btn>
+      </header>
+      {c.depts.length ? (
+        <ul className="dpl">
+          {c.depts.map((d) => (
+            <li key={d.k}>
+              {d.ph ? <img src={media(d.ph)} alt="" width={96} height={60} loading="lazy" /> : <span className="nil"><Icon n="img" /></span>}
+              <div className="nm">
+                <button type="button" className="cover" onClick={() => setAt(d)}>
+                  {d.n}
+                </button>
+                <small>{BASE_GROUPS.find((g) => g.k === d.g)?.n ? `داخل ${BASE_GROUPS.find((g) => g.k === d.g)!.n}` : 'قسم رئيسي لحاله'}</small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty t="بعد ما ضفت قسم" say={`المول بيه ${Object.keys(DEPTS).length} قسم جاهز. إذا عندك بضاعة ما الها مكان بيهم، ضيف قسمها هنا ويطلع بالموقع والفلاتر وصفحة المنتج.`} />
+      )}
+      {at ? <DeptSheet key={at === 'new' ? 'new' : at.k} d={at === 'new' ? null : at} onClose={() => setAt(null)} done={again} /> : null}
+    </section>
+  );
+}
+function DeptSheet({ d, onClose, done }: { d: Extra | null; onClose: () => void; done: () => void }) {
+  const [first] = useState<Extra>(() => d ?? { k: `x${crypto.randomUUID().replace(/-/g, '').slice(0, 7)}`, n: '', g: '', t: '', ph: null, s: [] });
+  const [f, setF] = useState(first);
+  const [busy, run] = useAct();
+  const up = useUpload('pics', 1800);
+  const dirty = JSON.stringify(f) !== JSON.stringify(first);
+  const sec = f.s.length ? f.s : SECTORS.map((s) => s.k);
+  const save = (): void =>
+    void run(async () => {
+      if (f.n.trim().length < 2) throw new Oops('اكتب اسم القسم');
+      if (Object.entries(DEPTS).some(([k, n]) => k !== f.k && n.trim() === f.n.trim())) throw new Oops('هذا القسم موجود قبل');
+      await putDepts((l) => (l.some((x) => x.k === f.k) ? l.map((x) => (x.k === f.k ? f : x)) : [...l, f]));
+      if (first.ph && first.ph !== f.ph) await wipe([first.ph]);
+      done();
+      onClose();
+    }, d ? 'انحفظ القسم' : 'انضاف القسم للموقع');
+  return (
+    <Sheet
+      title={d ? d.n : 'قسم جديد'}
+      onClose={onClose}
+      dirty={dirty}
+      foot={
+        <>
+          <Btn y busy={busy} disabled={!dirty} onClick={save}>
+            {d ? 'احفظ' : 'ضيفه للموقع'}
+          </Btn>
+          {d ? (
+            <Btn
+              className="ghost"
+              busy={busy}
+              onClick={async () => {
+                if (await ask({ t: `تحذف قسم ${d.n}؟`, say: 'ينشال من الموقع والفلاتر. إذا بيه مواد ما ينحذف لحد ما تنقلها.', yes: 'احذفه', bad: true })) void run(async () => { await putDepts((l) => l.filter((x) => x.k !== d.k)); if (d.ph) await wipe([d.ph]); done(); onClose(); }, 'انحذف القسم');
+              }}
+            >
+              احذفه
+            </Btn>
+          ) : null}
+        </>
+      }
+    >
+      <div className="form">
+        <Field t="اسم القسم">
+          <input value={f.n} maxLength={24} placeholder="مسابح" onChange={(e) => setF({ ...f, n: e.target.value })} />
+        </Field>
+        <Field t="وين يطلع" say="داخل قسم رئيسي يطلع وياه بالفلتر. لحاله يطلع صورة كبيرة بالرئيسية.">
+          <select value={f.g} onChange={(e) => setF({ ...f, g: e.target.value })}>
+            <option value="">قسم رئيسي لحاله</option>
+            {BASE_GROUPS.map((g) => (
+              <option key={g.k} value={g.k}>
+                داخل {g.n}
+              </option>
+            ))}
+          </select>
+        </Field>
+        {f.g ? null : (
+          <Field t="سطر يعرّفه">
+            <input value={f.t} maxLength={90} placeholder="مضخات وفلاتر وكاشي مسابح" onChange={(e) => setF({ ...f, t: e.target.value })} />
+          </Field>
+        )}
+        <div className="fld">
+          <span>
+            الصورة
+            <small>بالعرض 1600×1000 أو أكبر. بلا صورة ناخذ صورة أول مادة بيه</small>
+          </span>
+          {f.ph ? <img className="dph" src={media(f.ph)} alt="" /> : null}
+          <div className="row">
+            <Btn className="ghost sm" i="cam" busy={up.busy} onClick={() => up.pick(false, ([ph]) => ph && setF((x) => ({ ...x, ph })))}>
+              {f.ph ? 'بدّلها' : 'ارفع صورة'}
+            </Btn>
+            {f.ph ? (
+              <button type="button" className="tx" onClick={() => setF({ ...f, ph: null })}>
+                شيلها
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <fieldset className="fld">
+          <legend>يخص</legend>
+          <div className="seg wrap">
+            {SECTORS.map((s) => (
+              <button
+                type="button"
+                key={s.k}
+                aria-pressed={sec.includes(s.k)}
+                onClick={() => {
+                  const n = sec.includes(s.k) ? sec.filter((x) => x !== s.k) : [...sec, s.k];
+                  if (n.length) setF({ ...f, s: n.length === SECTORS.length ? [] : n });
+                }}
+              >
+                {s.n}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      {up.input}
+    </Sheet>
   );
 }
 function Sectors({ c, again }: P) {

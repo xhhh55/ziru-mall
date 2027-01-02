@@ -34,13 +34,15 @@ export function Products() {
   const [busy, run] = useAct();
   const s = useLate(term(q));
   const sl = useLoad(shops, [v.shops]);
-  const make = (f: number, t: number) => {
+  const make = (f: number, t: number, flat = false) => {
     let r = db().from('products').select(PCOLS, { count: 'exact' }).order('shop_id').order('pos').order('id').range(f, t);
     if (shop) r = r.eq('shop_id', shop);
     if (dept) r = r.eq('dept', dept);
     /* القطاع: اللي مكتوب عليها، أو اللي قسمها ينتمي له */
     if (sec) r = r.or(`sectors.cs.{${sec}},and(sectors.is.null,dept.in.(${DEPT.filter(([d]) => autoSectors(d).includes(sec)).map(([d]) => d)}))`);
     if (s) for (const w of s.split(/\s+/)) r = r.ilike('name', `%${w}%`);
+    /* بالقليلة والخلصانة كل لون ومقاس سطر، لأن هو اللي يخلص. بالباقي المادة مرة وحدة */
+    r = (flat && tab !== 'pic') || tab === 'low' || tab === 'out' ? r.eq('kids', 0) : r.is('par', null);
     if (tab === 'low') r = r.gt('stock', 0).lte('stock', 3);
     if (tab === 'out') r = r.eq('stock', 0);
     if (tab === 'off') r = r.eq('live', false);
@@ -54,7 +56,7 @@ export function Products() {
   }, [tab, s, shop, dept, sec, at, v.products]);
   /* بلا صورة = مخفية. ينعد بس حتى يطلع التبويب إذا بيه شي */
   const bare = useLoad(async () => {
-    let r = db().from('products').select('id', { count: 'exact', head: true }).is('img', null).is('photo', null);
+    let r = db().from('products').select('id', { count: 'exact', head: true }).is('par', null).is('img', null).is('photo', null);
     if (shop) r = r.eq('shop_id', shop);
     return (await r).count ?? 0;
   }, [shop, v.products, l.d]);
@@ -71,7 +73,12 @@ export function Products() {
       `shops/${p.shop_id}`,
     );
   const id = sp.get('id');
-  const one = useLoad(async () => (id && id !== 'new' ? (must(await db().from('products').select(PCOLS).eq('id', id).maybeSingle()) as unknown as Product | null) : null), [id]);
+  const one = useLoad(async () => {
+    const get = async (x: string): Promise<Product | null> => must(await db().from('products').select(PCOLS).eq('id', x).maybeSingle()) as unknown as Product | null;
+    const p = id && id !== 'new' ? await get(id) : null;
+    /* إشعار «خلصت» يوصل على اللون نفسه، والتعديل يصير من المادة */
+    return { id, p: p?.par ? await get(p.par) : p };
+  }, [id]);
   const show = (x: string | null): void => router.replace(x ? `/products/?id=${x}` : '/products/', { scroll: false });
   const reset = <T,>(f: (x: T) => void) => (x: T): void => {
     setAt(0);
@@ -87,7 +94,7 @@ export function Products() {
     void run(async () => {
       const rows: Product[] = [];
       for (let i = 0; i < 20000; i += 1000) {
-        const r = await make(i, i + 999);
+        const r = await make(i, i + 999, true);
         if (r.error) throw r.error;
         rows.push(...(r.data as unknown as Product[]));
         if (r.data.length < 1000) break;
@@ -186,7 +193,7 @@ export function Products() {
                   </thead>
                   <tbody>
                     {d.rows.map((p) => (
-                      <tr key={p.id} data-on={sel.has(p.id) || undefined} data-off={(!p.live && !!(p.img || p.photo)) || undefined}>
+                      <tr key={p.id} data-on={sel.has(p.id) || undefined} data-off={(!p.live && !!(p.img || p.photo || p.par)) || undefined}>
                         <td className="ck">
                           <input
                             type="checkbox"
@@ -202,7 +209,7 @@ export function Products() {
                           />
                         </td>
                         <th scope="row" className="pic">
-                          {p.img || p.photo ? (
+                          {p.img || p.photo || p.par ? (
                             <Thumb x={p} />
                           ) : (
                             <button type="button" className="th nil" disabled={busy || up.busy} aria-label={`صوّر ${p.name}`} onClick={() => snap(p)}>
@@ -210,23 +217,25 @@ export function Products() {
                             </button>
                           )}
                           <span>
-                            <button type="button" className="cover" onClick={() => show(p.id)}>
+                            <button type="button" className="cover" onClick={() => show(p.par ?? p.id)}>
                               {p.name}
                             </button>
                             <small>
                               {boss ? `${list.find((x) => x.id === p.shop_id)?.name ?? ''}، ` : ''}
                               {DEPTS[p.dept]}
                               {p.src ? '، مربوطة' : ''}
+                              {p.kids ? `، ${fmt(p.kids)} لون ومقاس` : ''}
                             </small>
                           </span>
                         </th>
                         <td>
+                          {p.kids ? 'من ' : ''}
                           {fmt(p.price)}
                           <small>{p.unit}</small>
                         </td>
                         <td>{p.stock == null ? <small>ما محدد</small> : p.stock === 0 ? <span className="tag" data-s="cancel">خلصت</span> : p.stock <= 3 ? <span className="tag" data-s="new">باقي {fmt(p.stock)}</span> : fmt(p.stock)}</td>
                         <td>
-                          {p.img || p.photo ? (
+                          {p.img || p.photo || p.par ? (
                             <Switch on={p.live} set={() => flip(p)} busy={busy} label={`${p.name} بالموقع`} />
                           ) : (
                             <button type="button" className="tx do" disabled={busy || up.busy} onClick={() => snap(p)}>
@@ -271,7 +280,7 @@ export function Products() {
       {up.input}
       {bulk ? <Bulk l={[...sel.values()]} shops={list} boss={boss} onClose={() => setBulk(false)} done={() => { setSel(new Map()); setBulk(false); l.again(); }} /> : null}
       {id === 'new' && sl.d ? <ProductSheet p={null} shop={me.shop?.id ?? shop} shops={list} onClose={() => show(null)} saved={l.again} /> : null}
-      {id && id !== 'new' && one.d?.id === id && sl.d ? <ProductSheet key={id} p={one.d} shop={one.d.shop_id} shops={list} onClose={() => show(null)} saved={() => { l.again(); one.again(); }} /> : null}
+      {id && id !== 'new' && one.d?.id === id && one.d.p && sl.d ? <ProductSheet key={`${id}${one.d.p.kids}`} p={one.d.p} shop={one.d.p.shop_id} shops={list} onClose={() => show(null)} saved={() => { l.again(); one.again(); }} /> : null}
     </>
   );
 }
@@ -331,7 +340,7 @@ function Bulk({ l, shops, boss, onClose, done }: { l: Product[]; shops: ShopRow[
             غيّر السعر
           </Btn>
         </div>
-        <small className="mut">السعر يتقرّب لأقرب 250 دينار. شارة الخصم بالموقع تطلع وحدها بس إذا السعر القديم بقى أسبوع.</small>
+        <small className="mut">السعر يتقرّب لأقرب 250 دينار، ويمشي على كل الألوان والمقاسات. شارة الخصم بالموقع تطلع وحدها بس إذا السعر القديم بقى أسبوع.</small>
       </section>
       <section className="sec">
         <Field t="القسم">
@@ -397,8 +406,9 @@ function Bulk({ l, shops, boss, onClose, done }: { l: Product[]; shops: ShopRow[
           onClick={async () => {
             if (await ask({ t: `تحذف ${nItems(l.length)}؟`, say: 'تنشال من الموقع هسه وما ترجع. إذا بس تريد توقفها، اخفيها.', yes: 'احذفها كلها', bad: true })) {
               many(async (part) => {
+                const own = must(await db().from('products').select('photo').in('par', part).not('photo', 'is', null)) as { photo: string }[];
                 await rpc('drop_products', { ids: part });
-                await wipeFree(l.filter((x) => part.includes(x.id)).flatMap((x) => [x.photo, ...x.photos]));
+                await wipeFree([...l.filter((x) => part.includes(x.id)).flatMap((x) => [x.photo, ...x.photos]), ...own.map((x) => x.photo)]);
               }, 'انحذفت');
             }
           }}

@@ -34,6 +34,42 @@ export interface Item {
   sc?: SectorKey[];
   /** صور زيادة رفعها المحل */
   xp?: string[];
+  /** ألوانها ومقاساتها. إذا موجودة، السعر أقل سعر بيهم والزبون لازم يختار */
+  vs?: Variant[];
+}
+/** لون، أو مقاس، أو الاثنين */
+export interface Choice {
+  c?: string;
+  /** درجة اللون */
+  x?: string;
+  s?: string;
+}
+export interface Variant {
+  id: string;
+  o: Choice;
+  p: number;
+  st?: number;
+  ph?: string;
+  w?: number;
+}
+/** منطقة توصيل: k الكرخ، r الرصافة، o خارج بغداد، g:محافظة، a:منطقة. بلا f = ما يوصل لها */
+export interface Zone {
+  k: string;
+  f?: number;
+}
+export interface Place {
+  gov: string;
+  area: string;
+}
+/** قسم انضاف من اللوحة */
+export interface Extra {
+  k: string;
+  n: string;
+  /** القسم الرئيسي اللي هو بيه. فارغ = قسم رئيسي وحده */
+  g: string;
+  t: string;
+  ph: string | null;
+  s: SectorKey[];
 }
 
 export interface Shop {
@@ -46,6 +82,8 @@ export interface Shop {
   min: number;
   /** خلال كم يوم يوصّل. 0 نفس اليوم، وبلا قيمة المحل ما حدد */
   eta?: number;
+  /** أجرة كل منطقة، إذا تفرق عن الأجرة العامة */
+  zones?: Zone[];
   created: number;
   sample: boolean;
   /** محل عرض مدموج بالموقع: يشتغل بس إذا القاعدة ما ردت، وطلبه يبقى بالجهاز */
@@ -55,6 +93,9 @@ export interface Shop {
 
 export interface Offer extends Item {
   shop: Shop;
+  /** هذا لون أو مقاس من مادة: رقم أصله واختياره */
+  par?: string;
+  o?: Choice;
 }
 
 export type Tags = 'video' | 'image' | 'motion';
@@ -121,7 +162,12 @@ export interface Customer {
   day: number;
   slot: '' | 'am' | 'pm' | 'ev';
   note: string;
+  gov?: string;
+  area?: string;
+  /** مكانه على الخريطة، إذا حدده */
+  geo?: Geo;
 }
+export type Geo = [number, number];
 
 export interface Order {
   id: string;
@@ -202,6 +248,7 @@ export interface Address {
   house: string;
   mark: string;
   floor: string;
+  geo?: Geo;
 }
 
 export interface Account {

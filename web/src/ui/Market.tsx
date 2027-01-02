@@ -12,6 +12,7 @@ import type { Offer, SpaceKey } from '@/lib/types';
 import { Board, Grid, Scene, Sheet } from './bits';
 import { Active, Filters } from './Filters';
 import { Icon } from './Icon';
+import { News } from './Ping';
 import { Seek } from './Search';
 
 const PAGE = 24;
@@ -180,6 +181,7 @@ export function Market() {
           <Filters c={c} f={f} set={set} />
         </Sheet>
       ) : null}
+      {blank && f.off ? <News /> : null}
       {blank || cat.groups.filter((g) => g.k !== group?.k).length < 1 ? null : (
         <section className="rest" aria-labelledby="rs">
           <h2 id="rs">باقي الأقسام</h2>

@@ -5,11 +5,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { cnt, day, fmt, nItems, nShops, phone as readPhone, store } from '@/lib/base';
 import { inSpace } from '@/lib/catalog';
 import { isSector, SECTORS, sectorsOf, type SectorKey } from '@/lib/config';
-import { addresses, addrLine, byShop, checkCoupon, checkout, cleanAddr, couponFor, FLOORS, lastCust, saveAccount, useMall, type Basket } from '@/lib/engine';
-import type { Coupon } from '@/lib/types';
+import { asksGov, GOVS } from '@/lib/zone';
+import { addresses, addrLine, byShop, checkCoupon, checkout, cleanAddr, couponFor, FLOORS, lastCust, saveAccount, setPlace, useMall, type Basket } from '@/lib/engine';
+import type { Coupon, Geo } from '@/lib/types';
 import { AREAS } from './Auth';
 import { Back, Empty, Price, Shot } from './bits';
 import { Icon } from './Icon';
+import { Credit, MapPick, Tiles } from './Map';
 import { Cash, Ship } from './Trust';
 
 const SLOT = [
@@ -24,6 +26,10 @@ const WHY: Record<string, string> = {
   many: 'وصلت طلبات كثيرة من عندك. جرّب بعد ساعة.',
   stop: 'المول وقّف استلام الطلبات هسه. سلتك محفوظة، ارجع بعد شوية.',
   shop: 'المحل سد هسه. باقي سلتك محفوظة.',
+  fee: 'المحل غيّر أجرة التوصيل لمنطقتك هسه. راجع المجموع وأرسل مرة ثانية.',
+  zone: 'المحل ما يوصل لهذا العنوان. بدّل المنطقة أو شيل مواده.',
+  pick: 'مادة بسلتك صار إلها ألوان أو مقاسات. ارجع للسلة واختار.',
+  cust: 'راجع اسمك ورقمك وعنوانك وأرسل مرة ثانية.',
 };
 /** ليش الكوبون ما يمشي */
 const CP: Record<string, string> = {
@@ -123,10 +129,10 @@ function CouponBox({ cp, set, g, off }: { cp: Coupon | null; set: (c: Coupon | n
 type K = 'name' | 'phone' | 'area' | 'mark' | 'sec';
 
 export function Checkout() {
-  const { acct, cat, cfg, home, mode } = useMall();
+  const { acct, cat, cfg, home, mode, place } = useMall();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [f, setF] = useState({ name: '', phone: '', area: '', mark: '', floor: FLOORS[0]!, day: 0, slot: '' as '' | 'am' | 'pm' | 'ev' });
+  const [f, setF] = useState({ name: '', phone: '', gov: GOVS[0]!, area: '', mark: '', geo: null as Geo | null, floor: FLOORS[0]!, day: 0, slot: '' as '' | 'am' | 'pm' | 'ev' });
   const [sec, setSec] = useState<SectorKey | ''>('');
   const [skip, setSkip] = useState(new Set<string>());
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -135,11 +141,14 @@ export function Checkout() {
   const [cp, setCp] = useState<Coupon | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [map, setMap] = useState(false);
   useEffect(() => {
     const c = lastCust();
-    const a = addresses()[0];
-    setF((v) => ({ ...v, name: v.name || c.name, phone: v.phone || c.phone, area: v.area || (a?.area ?? ''), mark: v.mark || (a?.mark ?? ''), floor: a?.floor ?? v.floor }));
-  }, [acct]);
+    const l = addresses();
+    /* المنطقة اللي كتبها بالسلة، وعنوانه المحفوظ إذا نفسها */
+    const a = place.area ? l.find((x) => x.area === place.area) : l[0];
+    setF((v) => (v.area ? { ...v, name: v.name || c.name, phone: v.phone || c.phone } : { ...v, name: v.name || c.name, phone: v.phone || c.phone, gov: a?.gov ?? place.gov, area: a?.area ?? place.area, mark: a?.mark ?? '', geo: a?.geo ?? null, floor: a?.floor ?? v.floor }));
+  }, [acct, place]);
   /* إذا جاي من صفحة قطاع، أو كل سلته من قطاع واحد، ينختار وحده */
   useEffect(() => {
     const was = store.get('zm_sector');
@@ -154,12 +163,14 @@ export function Checkout() {
     );
     if (only.size === 1) setSec((v) => v || [...only][0]!);
   }, [cat]);
-  const g = byShop();
+  const g = byShop({ gov: f.gov, area: f.area });
   if (!g.length && !sent && mode === 'wait' && home.spaces.length) return <p className="load">تنفتح السلة…</p>;
   if (!g.length && !sent) return <Empty title="سلتك فارغة" text="اختار بضاعتك أول، وارجع كمّل طلبك." />;
-  const picked = g.filter((b) => !skip.has(b.shop.id));
+  const far = (b: Basket): boolean => b.far && !!f.area.trim();
+  const picked = g.filter((b) => !skip.has(b.shop.id) && !far(b) && !b.pick);
+  const half = g.some((b) => b.pick);
   const sub = picked.reduce((a, b) => a + b.sub, 0);
-  const fee = picked.reduce((a, b) => a + b.shop.fee, 0);
+  const fee = picked.reduce((a, b) => a + b.fee, 0);
   const cut = couponFor(cp, picked);
   const off = [...cut.values()].reduce((a, b) => a + b, 0);
   const book = addresses();
@@ -188,12 +199,13 @@ export function Checkout() {
     }
     setBusy(true);
     setFail('');
-    const a = cleanAddr({ ...book.find((x) => x.area === f.area.trim()), area: f.area.trim(), mark: f.mark.trim(), floor: f.floor });
+    const a = cleanAddr({ ...book.find((x) => x.area === f.area.trim() && x.mark === f.mark.trim()), gov: f.gov, area: f.area.trim(), mark: f.mark.trim(), floor: f.floor, geo: f.geo ?? undefined });
+    setPlace({ gov: a.gov, area: a.area });
     const list = [a, ...book.filter((x) => x.area !== a.area || x.mark !== a.mark)].slice(0, 6);
     store.set('tsh_addrs', list);
     store.set('tsh_cust', { name: f.name.trim(), phone: p, addr: addrLine(a) });
     if (acct) saveAccount({ ...acct, name: acct.name || f.name.trim(), addrs: list }).catch(console.warn);
-    const r = await checkout({ name: f.name.trim(), phone: p!, addr: addrLine(a), floor: f.floor, day: f.day, slot: f.day ? f.slot || 'am' : '' }, skip, notes, sec as SectorKey, cp);
+    const r = await checkout({ name: f.name.trim(), phone: p!, addr: addrLine(a), floor: f.floor, day: f.day, slot: f.day ? f.slot || 'am' : '', gov: a.gov, area: a.area, ...(a.geo ? { geo: a.geo } : {}) }, skip, notes, sec as SectorKey, cp);
     setBusy(false);
     if (r.made.length) {
       setSent(true);
@@ -204,10 +216,11 @@ export function Checkout() {
       setFail(`${CP[r.why] ?? CP.cp_none!} شلناه من الطلب، راجع المجموع وأرسل.`);
     } else setFail(WHY[r.why] ?? 'ما انرسل. تأكد من الاتصال وجرّب مرة ثانية، سلتك محفوظة.');
   };
+  const govs = asksGov(g.map((b) => b.shop)) || f.gov !== GOVS[0];
   const field = (k: Exclude<K, 'sec'>, label: string, extra: React.InputHTMLAttributes<HTMLInputElement>) => (
     <label className={k === 'mark' ? 'w2' : undefined}>
       {label}
-      <input name={k} value={f[k]} aria-invalid={!!err[k] || undefined} aria-describedby={err[k] ? `e-${k}` : undefined} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...extra} />
+      <input name={k} value={f[k]} aria-invalid={!!err[k] || undefined} aria-describedby={err[k] ? `e-${k}` : undefined} onChange={(e) => setF({ ...f, [k]: e.target.value, ...(k === 'area' ? { geo: null } : {}) })} {...extra} />
       {err[k] ? (
         <em id={`e-${k}`} role="alert">
           {err[k]}
@@ -231,7 +244,7 @@ export function Checkout() {
             {book.length > 1 ? (
               <div className="chips" role="group" aria-label="عناوينك">
                 {book.map((a) => (
-                  <button type="button" key={a.area + a.mark} aria-pressed={a.area === f.area && a.mark === f.mark} onClick={() => setF({ ...f, area: a.area, mark: a.mark, floor: a.floor })}>
+                  <button type="button" key={a.area + a.mark} aria-pressed={a.area === f.area && a.mark === f.mark} onClick={() => setF({ ...f, gov: a.gov, area: a.area, mark: a.mark, floor: a.floor, geo: a.geo ?? null })}>
                     {a.n}
                   </button>
                 ))}
@@ -240,6 +253,16 @@ export function Checkout() {
             <div className="fields">
               {field('name', 'الاسم', { autoComplete: 'name', maxLength: 60 })}
               {field('phone', 'الموبايل', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', dir: 'ltr', maxLength: 20, placeholder: '0770 000 0000' })}
+              {govs ? (
+                <label>
+                  المحافظة
+                  <select value={f.gov} onChange={(e) => setF({ ...f, gov: e.target.value, geo: null })}>
+                    {GOVS.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               {field('area', 'المنطقة', { list: 'areas2', autoComplete: 'address-level2', maxLength: 40 })}
               <datalist id="areas2">
                 {AREAS.map((a) => (
@@ -256,6 +279,32 @@ export function Checkout() {
               </label>
               {field('mark', 'أقرب نقطة دالة', { autoComplete: 'street-address', maxLength: 120, placeholder: 'قرب جامع، صيدلية، مدرسة' })}
             </div>
+            {f.geo ? (
+              <div className="spot">
+                <div>
+                  <Tiles c={f.geo} z={16} />
+                  <i className="dot1" aria-hidden="true" />
+                  <Credit />
+                </div>
+                <p>
+                  <b>مكانك محدد.</b> السائق يفتح الطريق إلك مباشرة.
+                </p>
+                <button type="button" className="btn sm" onClick={() => setMap(true)}>
+                  غيّره
+                </button>
+                <button type="button" className="lnk" onClick={() => setF({ ...f, geo: null })}>
+                  شيله
+                </button>
+              </div>
+            ) : (
+              <div className="spot" data-off="">
+                <button type="button" className="btn" onClick={() => setMap(true)}>
+                  <Icon n="pin" />
+                  حدد مكانك على الخريطة
+                </button>
+                <p>اختياري. يوصل للمحل وسائقه بس، حتى ما يتصل يسأل عن البيت.</p>
+              </div>
+            )}
           </section>
           <section className="box">
             <h2>شنو نوع المشروع؟</h2>
@@ -310,11 +359,11 @@ export function Checkout() {
           <section className="box">
             <h2>{g.length > 1 ? `طلبك ${cnt(g.length, 'شحنة وحدة', 'شحنتين', 'شحنات', 'شحنة')}، من كل محل وحدة` : 'طلبك'}</h2>
             {g.map((b) => (
-              <article key={b.shop.id} className="split" data-off={skip.has(b.shop.id) || undefined}>
+              <article key={b.shop.id} className="split" data-off={skip.has(b.shop.id) || far(b) || undefined}>
                 <header>
                   <b>{b.shop.name}</b>
                   {b.shop.sample ? <small>محل نموذج</small> : null}
-                  <span>{fmt(b.sub + b.shop.fee - (cut.get(b.shop.id) ?? 0))}</span>
+                  <span>{far(b) ? 'ما يوصل' : fmt(b.sub + b.fee - (cut.get(b.shop.id) ?? 0))}</span>
                 </header>
                 <div className="spics" aria-hidden="true">
                   {b.l.slice(0, 6).map(({ x }) => (
@@ -325,7 +374,7 @@ export function Checkout() {
                   {nItems(b.l.length)} بـ{fmt(b.sub)}
                   {cut.get(b.shop.id) ? `، والكوبون يخصم ${fmt(cut.get(b.shop.id)!)}` : ''}
                 </p>
-                <Ship s={b.shop} sub={b.sub} />
+                <Ship b={b} area={f.area} />
                 <label>
                   ملاحظة للمحل، اختياري
                   <input maxLength={200} value={notes[b.shop.id] ?? ''} onChange={(e) => setNotes({ ...notes, [b.shop.id]: e.target.value })} />
@@ -371,6 +420,12 @@ export function Checkout() {
           <CouponBox cp={cp} set={setCp} g={picked} off={off} />
           {picked.length > 1 ? <Cash g={picked} cut={cut} /> : null}
           {picked.some((b) => b.shop.sample) ? <p className="note">المحل النموذج للعرض: طلبه يوصل لإدارة المول للتجربة، وما تنرسل بضاعة.</p> : null}
+          {g.some(far) ? <p className="warn">{g.filter(far).map((b) => b.shop.name).join('، ')}: ما يوصل إلى {f.area.trim()}. مواده تبقى بسلتك.</p> : null}
+          {half ? (
+            <p className="warn">
+              مادة بسلتك تنتظر تختار لونها أو مقاسها. <Link href="/cart/">ارجع للسلة</Link>
+            </p>
+          ) : null}
           {fail ? (
             <p className="warn" role="alert">
               {fail}
@@ -393,6 +448,17 @@ export function Checkout() {
           </p>
         </aside>
       </div>
+      {map ? (
+        <MapPick
+          geo={f.geo ?? undefined}
+          gov={f.gov}
+          close={() => setMap(false)}
+          done={(geo) => {
+            setF((v) => ({ ...v, geo }));
+            setMap(false);
+          }}
+        />
+      ) : null}
     </form>
   );
 }

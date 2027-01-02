@@ -87,7 +87,7 @@ export function GoPick({ v, set, shops }: { v: string; set: (v: string) => void;
     </select>
   );
 }
-const goName = (g: string, l: ShopRow[]): string => {
+export const goName = (g: string, l: ShopRow[]): string => {
   const [t, id] = [g.slice(0, g.indexOf('-')), g.slice(g.indexOf('-') + 1)];
   if (t === 'shop') return l.find((s) => s.id === id)?.name ?? 'محل محذوف';
   if (t === 'dept') return DEPTS[id as keyof typeof DEPTS] ?? '';

@@ -1,8 +1,8 @@
 // أشكال البيانات والقراءات المشتركة بين الصفحات
 import { store, latin } from '@/lib/base';
-import { DEPTS, SAMPLES } from '@/lib/catalog';
-import type { SectorKey } from '@/lib/config';
-import type { Customer, DeptKey, OrderLine, Status } from '@/lib/types';
+import { DEPTS, SAMPLES, setDepts } from '@/lib/catalog';
+import { cleanConfig, type Config, type SectorKey } from '@/lib/config';
+import type { Choice, Customer, DeptKey, OrderLine, Status, Zone } from '@/lib/types';
 import raw from '@/data/catalog.json';
 import { db, must } from './db';
 
@@ -16,6 +16,7 @@ export interface ShopRow {
   fee: number;
   min: number;
   eta: number | null;
+  zones: Zone[];
   live: boolean;
   demo: boolean;
   pos: number;
@@ -23,7 +24,7 @@ export interface ShopRow {
   products: { count: number }[];
 }
 export const shops = async (): Promise<ShopRow[]> =>
-  must(await db().from('shops').select('id,name,area,phone,hours,color,fee,min,eta,live,demo,pos,created_at,products(count)').order('pos').order('created_at', { ascending: false }).order('id')) as unknown as ShopRow[];
+  must(await db().from('shops').select('id,name,area,phone,hours,color,fee,min,eta,zones,live,demo,pos,created_at,products(count)').is('products.par', null).order('pos').order('created_at', { ascending: false }).order('id')) as unknown as ShopRow[];
 
 export interface Product {
   id: string;
@@ -45,8 +46,13 @@ export interface Product {
   was: number | null;
   stars: number | null;
   stars_n: number;
+  /** لون أو مقاس: تابع لمادة */
+  par: string | null;
+  opt: Choice | null;
+  /** كم لون ومقاس إلها */
+  kids: number;
 }
-export const PCOLS = 'id,shop_id,name,dept,price,unit,img,photo,photos,height,stock,about,live,sectors,src,sold,was,stars,stars_n';
+export const PCOLS = 'id,shop_id,name,dept,price,unit,img,photo,photos,height,stock,about,live,sectors,src,sold,was,stars,stars_n,par,opt,kids';
 
 export interface OrderRow {
   id: string;
@@ -101,7 +107,14 @@ export const bday = (t: number | Date = Date.now()): string => BAG.format(t);
 /** بداية يوم بغداد */
 export const dayStart = (d: string): string => `${d}T00:00:00+03:00`;
 
-export const DEPT = Object.entries(DEPTS) as [DeptKey, string][];
+/** الأقسام الأصلية واللي انضافت. تتجدد من تنفتح اللوحة ومن يتغير الموقع */
+export let DEPT = Object.entries(DEPTS) as [DeptKey, string][];
+export function learn(c: Config): Config {
+  setDepts(c.depts);
+  DEPT = Object.entries(DEPTS) as [DeptKey, string][];
+  return c;
+}
+export const siteAll = async (): Promise<Config> => learn(cleanConfig(Object.fromEntries((must(await db().from('site').select('key,val')) as { key: string; val: unknown }[]).map((r) => [r.key, r.val]))));
 /** مكتبة صور المول: اسم كل صورة من أول مادة تستعملها */
 export const LIB: { im: string; n: string; d: DeptKey }[] = (() => {
   const m = new Map<string, { im: string; n: string; d: DeptKey }>();

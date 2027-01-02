@@ -18,8 +18,8 @@ import { Icon } from './Icon';
 const SIZE = 50;
 const HEAD = ['اسم المادة', 'القسم', 'السعر', 'الوحدة', 'المخزون', 'الوصف', 'الارتفاع بالسنتيمتر', 'اسم ملف الصورة'];
 const OURS = ['مثال', 'الأقسام'];
-const SAY: Record<State, string> = { new: 'جديدة', edit: 'تتحدّث', same: 'نفسها', price: 'بلا سعر', dept: 'بلا قسم', twin: 'اسمها مكرر بالمحل', dup: 'مكررة بالملف', name: 'بلا اسم' };
-const TONE: Partial<Record<State, string>> = { new: 'done', edit: 'new', price: 'cancel', dept: 'cancel', twin: 'cancel', dup: 'cancel', name: 'cancel' };
+const SAY: Record<State, string> = { new: 'جديدة', edit: 'تتحدّث', same: 'نفسها', price: 'بلا سعر', dept: 'بلا قسم', twin: 'اسمها مكرر بالمحل', dup: 'مكررة بالملف', name: 'بلا اسم', kids: 'إلها ألوان، السعر بسطر كل لون' };
+const TONE: Partial<Record<State, string>> = { new: 'done', edit: 'new', price: 'cancel', dept: 'cancel', twin: 'cancel', dup: 'cancel', name: 'cancel', kids: 'cancel' };
 const NAME: Record<string, string> = { p: 'السعر', st: 'المخزون', d: 'القسم', u: 'الوحدة', n: 'الاسم', ab: 'الوصف', h: 'الارتفاع' };
 type View = 'all' | 'new' | 'edit' | 'same' | 'bad';
 const isBad = (s: State): boolean => !['new', 'edit', 'same'].includes(s);
@@ -35,7 +35,7 @@ export async function stock(shop: string): Promise<Product[]> {
 }
 export const productRows = (l: Product[]): (string | number | null)[][] => [
   [...HEAD.slice(0, 7), `${CODE} (لا تغيّره)`],
-  ...l.map((p) => [p.name, DEPTS[p.dept], p.price, p.unit, p.stock, p.about, p.height, p.id]),
+  ...l.filter((p) => !p.kids).map((p) => [p.name, DEPTS[p.dept], p.price, p.unit, p.stock, p.about, p.height, p.id]),
 ];
 function template(): void {
   const d = DEPT.map(([, n]) => [n, '']);
@@ -200,7 +200,7 @@ function Check({ src, old, shop, files, setFiles, back }: { src: Src; old: Produ
   const l = useMemo(() => lines(t.rows, auto.at, cols, { unit: unit ?? 'iqd', hundred, wait, old, edit }), [t, auto, cols, unit, hundred, wait, old, edit]);
   const byName = useMemo(() => match(l, files), [l, files]);
   const pic = (x: Line): Blob | undefined => byName.get(x.k) ?? t.pics.get(x.k);
-  const has = (x: Line): boolean => !!x.hit && !!(x.hit.img || x.hit.photo);
+  const has = (x: Line): boolean => !!x.hit && !!(x.hit.par || x.hit.img || x.hit.photo);
   /** صورة ترتفع لهالمادة هسه */
   const use = (x: Line): Blob | undefined => (has(x) && !swap ? undefined : pic(x));
   const live = (x: Line): boolean => !skip.has(x.k) && !isBad(x.s) && (x.s !== 'same' || !!use(x));
@@ -499,7 +499,7 @@ function Item({ x, b, cols, wait, on, flip, put }: { x: Line; b: Blob | undefine
   return (
     <tr data-off={!on || undefined} data-bad={bad || undefined}>
       <td className="ck">
-        <input type="checkbox" checked={on && !['twin', 'dup', 'name'].includes(x.s)} disabled={['twin', 'dup', 'name'].includes(x.s)} aria-label={`نزّل ${x.n}`} onChange={flip} />
+        <input type="checkbox" checked={on && !['twin', 'dup', 'name', 'kids'].includes(x.s)} disabled={['twin', 'dup', 'name', 'kids'].includes(x.s)} aria-label={`نزّل ${x.n}`} onChange={flip} />
       </td>
       <th scope="row" className="pic">
         {img ? <img className="th" src={img} alt="" width={52} height={52} /> : <span className="th nil" aria-label="بلا صورة"><Icon n="cam" /></span>}

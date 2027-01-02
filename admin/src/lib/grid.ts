@@ -144,7 +144,16 @@ export function unit(s: string): string {
 }
 
 /* ---------- القسم ---------- */
-const NAMES = DEPT.map(([k, n]) => [k, norm(n)] as const);
+/* الأقسام تنضاف من اللوحة، فنعيد القائمة إذا تبدلت */
+let seen: typeof DEPT | null = null;
+let NAMES: (readonly [DeptKey, string])[] = [];
+const names = (): typeof NAMES => {
+  if (seen !== DEPT) {
+    seen = DEPT;
+    NAMES = DEPT.map(([k, n]) => [k, norm(n)] as const);
+  }
+  return NAMES;
+};
 /* أول كلمة بالاسم هي المادة، والباقي وصفها: «لاصق كاشي» لاصق، و«كرسي حديقة» كرسي */
 const WORD: [RegExp, DeptKey][] = [
   [/كاشي|بورسلين|بورسلان|سيراميك|بلاط|موزاي|انترلوك|جفقيم|قاشاني|زليج|تيرازو|ترويبه|جروت|لاصق كاشي|tile|porcelain|ceramic/, 'tiles'],
@@ -198,7 +207,7 @@ function tokens(s: string): string[] {
 }
 const WORDS = same(WORD);
 /** مكتوب اسم القسم نفسه: «الأصباغ» و«صحيات» */
-const named = (g: string): DeptKey | null => (NAMES.find(([, n]) => n === g) ?? NAMES.find(([, n]) => g.length > 3 && (n.includes(g) || g.includes(n))))?.[0] ?? null;
+const named = (g: string): DeptKey | null => (names().find(([, n]) => n === g) ?? names().find(([, n]) => g.length > 3 && (n.includes(g) || g.includes(n))))?.[0] ?? null;
 export function dept(name: string, group = ''): DeptKey | null {
   const g = norm(group).trim();
   const own = g && named(g);
@@ -222,7 +231,7 @@ export function dept(name: string, group = ''): DeptKey | null {
 }
 
 /* ---------- السطور ---------- */
-export type State = 'new' | 'edit' | 'same' | 'price' | 'dept' | 'twin' | 'dup' | 'name';
+export type State = 'new' | 'edit' | 'same' | 'price' | 'dept' | 'twin' | 'dup' | 'name' | 'kids';
 export interface Line {
   k: number;
   n: string;
@@ -277,7 +286,7 @@ export function lines(rows: string[][], at: number, c: Cols, o: { unit: Unit; hu
     const u = get(r, 'u');
     const l: Line = { k: y, n: nm, p, raw, u: u ? unit(u) : hit ? hit.unit : d && ['tiles', 'marble', 'clad'].includes(d) ? 'م²' : 'قطعة', st: st ? Math.round(st.v * 1000) / 1000 : c.st !== undefined && hit ? hit.stock : null, d, ab: get(r, 'ab').slice(0, 600), h: h && h.v >= 1 && h.v <= 600 ? Math.round(h.v) : null, im: get(r, 'im'), hit, s: 'new' };
     const id = hit?.id ?? key;
-    l.s = nm.length < 2 ? 'name' : seen.has(id) ? 'dup' : same.length > 1 && !hit ? 'twin' : !p && !(o.wait && money(raw)?.v) ? 'price' : !d ? 'dept' : !hit ? 'new' : Object.keys(diff(l, c)).length ? 'edit' : 'same';
+    l.s = nm.length < 2 ? 'name' : seen.has(id) ? 'dup' : hit?.kids ? 'kids' : same.length > 1 && !hit ? 'twin' : !p && !(o.wait && money(raw)?.v) ? 'price' : !d ? 'dept' : !hit ? 'new' : Object.keys(diff(l, c)).length ? 'edit' : 'same';
     seen.add(id);
     out.push(l);
   }

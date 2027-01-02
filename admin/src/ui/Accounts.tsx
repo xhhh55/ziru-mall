@@ -30,7 +30,7 @@ interface Book {
   gone: Row[];
 }
 type Kind = 'sale' | 'back' | 'pay' | 'fix';
-interface Line {
+export interface Line {
   id: number;
   kind: Kind;
   order: string | null;
@@ -46,16 +46,16 @@ interface Line {
   who: string;
   t: number;
 }
-interface Statement {
+export interface Statement {
   bal: number;
   pct: number;
   was: number;
   rows: Line[];
   sum: { n: number; goods: number; back: number; off: number; fee: number; cut: number; pay: number; fix: number };
 }
-const KIND: Record<Kind, string> = { sale: 'طلب وصل', back: 'مرتجع', pay: 'دفعة', fix: 'تصحيح' };
+export const KIND: Record<Kind, string> = { sale: 'طلب وصل', back: 'مرتجع', pay: 'دفعة', fix: 'تصحيح' };
 /** موجب بالدفتر = المول مطلوب للمحل. الجملة تنگلب حسب منو يقرا */
-const side = (b: number, mine: boolean): string => (!b ? 'الحساب متصفي' : b > 0 ? (mine ? 'إلك عند المول' : 'المول مطلوب للمحل') : mine ? 'عليك للمول' : 'المحل مطلوب للمول');
+export const side = (b: number, mine: boolean): string => (!b ? 'الحساب متصفي' : b > 0 ? (mine ? 'إلك عند المول' : 'المول مطلوب للمحل') : mine ? 'عليك للمول' : 'المحل مطلوب للمول');
 const Sign = ({ v }: { v: number }) => (
   <bdi dir="ltr" className={v < 0 ? 'neg' : undefined}>
     {v > 0 ? '+' : ''}
@@ -228,6 +228,8 @@ function StatementView({ sid, mine = false, shop, def, again }: { sid: string; m
   const [to, setTo] = useState(bday());
   const [ord, setOrd] = useState<string | null>(null);
   const [a, b] = span(s, from, to);
+  const me = useMe();
+  const [busy, run] = useAct();
   const q = useLoad(() => rpc<Statement>('statement', { a, b, sid: mine ? null : sid }), [a, b, sid, v.orders, v.notes]);
   const re = (): void => {
     q.again();
@@ -291,6 +293,9 @@ function StatementView({ sid, mine = false, shop, def, again }: { sid: string; m
               ) : null}
               <Btn className="ghost" i="save" disabled={!d.rows.length} onClick={() => down(d)}>
                 إكسل
+              </Btn>
+              <Btn className="ghost" i="print" busy={busy} onClick={() => void run(async () => (await import('~/lib/papers')).statementPdf({ d, name: mine ? (me.shop?.name ?? '') : name, a, b }))}>
+                كشف PDF
               </Btn>
             </div>
             <dl className="mini">
@@ -368,7 +373,7 @@ function StatementView({ sid, mine = false, shop, def, again }: { sid: string; m
   );
 }
 /** شلون طلع الرقم، بجملة */
-function told(x: Line, mine: boolean): string {
+export function told(x: Line, mine: boolean): string {
   const p = (n: number): string => fmt(Math.abs(n));
   const shop = mine ? 'عندك' : 'عند المحل';
   const cash = x.held === 'mall' ? 'الكاش عند المول' : `الكاش ${shop}`;

@@ -7,7 +7,7 @@ import { lawDump, lawParse, LAWS, lawText, type LawKey } from '@/lib/legal';
 import { useAct, useApp, useLoad } from '~/lib/app';
 import { ask, Btn, Field, Head, Num, Seg, Sheet, Switch, Wait } from './kit';
 import { siteGet, siteSet } from './Ads';
-import { siteAll } from './Site';
+import { siteAll } from '~/lib/data';
 import { Icon } from './Icon';
 
 type Texts = Partial<Record<LawKey, { own: string; at: number }>>;

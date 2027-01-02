@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { arr, asset, cnt, store } from '@/lib/base';
-import { DEPTS, groupOf } from '@/lib/catalog';
+import { DEPTS, groupOf, ranged } from '@/lib/catalog';
 import { ask, mall, useMall } from '@/lib/engine';
 import { find, TRY, type Found } from '@/lib/find';
 import { face } from '@/lib/pics';
 import { stars } from '@/lib/trust';
-import { Plus, Price, Shot, Stars } from './bits';
+import { DeptShot, Plus, Price, Shot, Stars } from './bits';
 import { Icon } from './Icon';
 
 let show: ((word: string) => void) | null = null;
@@ -131,7 +131,7 @@ export function Finder() {
                           {x.n}
                         </Link>
                         <small>{x.shop.name}</small>
-                        <Price n={x.p} u={x.u} was={x.w} />
+                        <Price n={x.p} u={x.u} was={x.w} from={ranged(x)} />
                       </div>
                       <Plus x={x} />
                     </li>
@@ -163,7 +163,7 @@ export function Finder() {
                     <h2>أقسام</h2>
                     {r.depts.map((d) => (
                       <Link key={d} className="srow" href={`/market/?d=${d}`} onClick={keep}>
-                        <img src={asset(`img/c/${groupOf(d).k}-s.webp`)} width={420} height={560} alt="" />
+                        <DeptShot k={d} />
                         <b>{DEPTS[d]}</b>
                         <small>{groupOf(d).n}</small>
                       </Link>

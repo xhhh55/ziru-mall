@@ -5,6 +5,8 @@ import { fmt, qty, showPhone, when } from '@/lib/base';
 import { DEPTS } from '@/lib/catalog';
 import { SECTORS } from '@/lib/config';
 import type { Status } from '@/lib/types';
+import { way } from '@/lib/geo';
+import { fullAddr } from '@/lib/zone';
 import { beat, can, useAct, useLoad, useMe } from '~/lib/app';
 import { ago, DRILL, drill, NEXT, OCOLS, SLOT, STATUS, wa, type OrderRow } from '~/lib/data';
 import { db, must, rpc } from '~/lib/db';
@@ -189,7 +191,13 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                       </a>
                     </>
                   ) : null}
-                  <Btn className="ghost sm" i="dup" onClick={() => void run(() => copy(`${x.data.cust.name}\n${x.data.cust.phone}\n${x.data.cust.addr}${x.data.cust.floor ? `، الطابق ${x.data.cust.floor}` : ''}`), 'انّسخ العنوان')}>
+                  {x.data.cust.geo ? (
+                    <a className="btn ghost sm" href={way(x.data.cust.geo)} target="_blank" rel="noopener noreferrer">
+                      <Icon n="pin" />
+                      مكانه بالخريطة
+                    </a>
+                  ) : null}
+                  <Btn className="ghost sm" i="dup" onClick={() => void run(() => copy([x.data.cust.name, x.data.cust.phone, `${fullAddr(x.data.cust)}${x.data.cust.floor ? `، الطابق ${x.data.cust.floor}` : ''}`, x.data.cust.geo ? way(x.data.cust.geo) : ''].filter(Boolean).join('\n')), 'انّسخ العنوان')}>
                     انسخ
                   </Btn>
                 </div>
@@ -220,7 +228,7 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
                   ))}
                   <li className="fee">
                     <div>أجرة التوصيل</div>
-                    <span className="amt">{fmt(x.data.fee)}</span>
+                    <span className="amt">{x.data.fee ? fmt(x.data.fee) : 'مجاني'}</span>
                   </li>
                   {x.data.cp ? (
                     <li className="fee">
@@ -280,9 +288,16 @@ export function OrderSheet({ id, onClose, changed }: { id: string; onClose: () =
               <section className="sec">
                 <header>
                   <h3>مشى الطلب</h3>
-                  <button type="button" className="tx" onClick={() => window.print()}>
-                    اطبع الوصل
-                  </button>
+                  <span className="row">
+                    {x.status === 'cancel' ? null : (
+                      <button type="button" className="tx" disabled={busy} onClick={() => void run(async () => (await import('~/lib/papers')).billOf(x))}>
+                        فاتورة PDF
+                      </button>
+                    )}
+                    <button type="button" className="tx" onClick={() => window.print()}>
+                      اطبع الوصل
+                    </button>
+                  </span>
                 </header>
                 <ol className="hist">
                   {x.hist.map((h, i) => (

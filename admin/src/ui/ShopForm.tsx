@@ -6,6 +6,7 @@ import { useAct } from '~/lib/app';
 import { ETA, type ShopRow } from '~/lib/data';
 import { Oops, rpc } from '~/lib/db';
 import { Btn, Field, Num } from './kit';
+import { packZones, zoneRows, Zones, type ZoneRow } from './Zones';
 
 export interface ShopVals {
   name: string;
@@ -15,8 +16,11 @@ export interface ShopVals {
   fee: number;
   min: number;
   eta: number | null;
+  zones: ZoneRow[];
 }
-export const shopVals = (s?: Partial<ShopRow>): ShopVals => ({ name: s?.name ?? '', area: s?.area ?? '', phone: s?.phone ?? '', hours: s?.hours ?? '', fee: s?.fee ?? 0, min: s?.min ?? 0, eta: s?.eta ?? null });
+export const shopVals = (s?: Partial<ShopRow>): ShopVals => ({ name: s?.name ?? '', area: s?.area ?? '', phone: s?.phone ?? '', hours: s?.hours ?? '', fee: s?.fee ?? 0, min: s?.min ?? 0, eta: s?.eta ?? null, zones: zoneRows(s?.zones) });
+/** مثل ما تنتظره القاعدة */
+export const packShop = (v: ShopVals): Record<string, unknown> => ({ ...v, phone: digits(v.phone), zones: packZones(v.zones) });
 export function checkShop(v: ShopVals): void {
   if (v.name.trim().length < 2) throw new Oops('اكتب اسم المحل');
   const t = digits(v.phone);
@@ -41,7 +45,7 @@ export function ShopFields({ v, set }: { v: ShopVals; set: (v: ShopVals) => void
         <input value={v.hours} maxLength={30} placeholder="9 ص إلى 9 م" onChange={(e) => up({ hours: e.target.value })} />
       </Field>
       <div className="two">
-        <Field t="أجرة التوصيل">
+        <Field t={v.zones.length ? 'الأجرة العادية' : 'أجرة التوصيل'}>
           <Num v={v.fee} set={(n) => up({ fee: n ?? 0 })} unit="د.ع" />
         </Field>
         <Field t="أقل طلب">
@@ -58,6 +62,7 @@ export function ShopFields({ v, set }: { v: ShopVals; set: (v: ShopVals) => void
           ))}
         </select>
       </Field>
+      <Zones l={v.zones} set={(zones) => up({ zones })} fee={v.fee} />
     </>
   );
 }
@@ -73,7 +78,7 @@ export function ShopEdit({ s, saved }: { s: ShopRow; saved: () => void }) {
         e.preventDefault();
         void run(async () => {
           checkShop(v);
-          await rpc('edit_shop', { sid: s.id, s: { ...v, phone: digits(v.phone) } });
+          await rpc('edit_shop', { sid: s.id, s: packShop(v) });
           saved();
         }, 'انحفظت بيانات المحل');
       }}

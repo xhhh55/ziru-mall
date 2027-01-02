@@ -11,6 +11,34 @@ import { Icon } from './Icon';
 import { Ping } from './Ping';
 import { AskReturn, canReturn, Rets } from './Returns';
 
+/** الفاتورة ورقة ترسلها أو تطبعها. الرسّام ينزل بس من ينضغط الزر */
+function Bill({ o, demo }: { o: Order; demo: boolean }) {
+  const { cat, cfg } = useMall();
+  const [busy, setBusy] = useState(false);
+  const go = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const [{ bill }, { give, pdf }] = await Promise.all([import('@/lib/papers'), import('@/lib/pdf')]);
+      const s = cat.shops.find((x) => x.id === o.shopId);
+      const done = o.hist.find((h) => h.s === 'done')?.t;
+      await give(
+        `ZIRU-${o.id}.pdf`,
+        await pdf(bill({ id: o.id, shop: o.shopName, shopSay: [s?.area, s?.phone && showPhone(s.phone)].filter(Boolean).join('، '), at: o.created, ...(done ? { done } : {}), status: o.status, items: o.items, fee: o.fee, total: o.total, cust: orderCust(o), ...(o.cp ? { cp: o.cp } : {}), ...(o.refund ? { refund: o.refund } : {}), demo }, cfg.rules)),
+      );
+    } catch (e) {
+      console.warn(e);
+      toast('الفاتورة ما طلعت. جرّب مرة ثانية');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="btn k sm" disabled={busy} onClick={() => void go()}>
+      {busy ? 'تتجهّز…' : 'الفاتورة PDF'}
+    </button>
+  );
+}
+
 const RT = ['سيئة', 'مو قدها', 'مقبولة', 'زينة', 'ممتازة'];
 const RE: Record<string, string> = { twice: 'هاي المادة مقيّمة قبل', gone: 'المحل شال هاي المادة', denied: 'ما نلكى هذا الطلب بجهازك' };
 
@@ -153,6 +181,7 @@ function OrderCard({ o }: { o: Order }) {
             رجّع مادة
           </button>
         ) : null}
+        {o.status === 'cancel' ? null : <Bill o={o} demo={demo} />}
         {o.local ? null : (
           <Link className="lnk" href={`/support/?o=${o.id}`}>
             {o.status === 'prep' ? 'تريد تلغي؟ راسلنا قبل ما يطلع' : 'عندك مشكلة بالطلب؟'}

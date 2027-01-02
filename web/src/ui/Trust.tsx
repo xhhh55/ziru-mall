@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { fmt } from '@/lib/base';
 import type { Basket } from '@/lib/engine';
+import { feeSpan } from '@/lib/zone';
 import { etaDay, etaText, nRates, stars } from '@/lib/trust';
 import type { Shop } from '@/lib/types';
 import { Stars, useNow } from './bits';
@@ -15,19 +16,35 @@ export function ShopRate({ s, small }: { s: Shop; small?: boolean }) {
   return small ? null : <span className="norate">بعده ما عليه تقييم</span>;
 }
 
-/** تفاصيل توصيل محل واحد: الأجرة، الوقت، وأقل طلب */
-export function Ship({ s, sub }: { s: Shop; sub?: number }) {
+/** تفاصيل توصيل محل واحد: الأجرة، الوقت، وأقل طلب. area فارغة = بعد ما نعرف منطقته */
+export function Ship({ b, area }: { b: Basket; area: string }) {
+  const { shop: s, sub } = b;
   const now = useNow();
+  const [lo, hi] = feeSpan(s);
+  const ask = !area.trim() && !!s.zones?.length;
   const by = now ? etaDay(s, now) : null;
-  const miss = s.min && sub !== undefined && sub < s.min ? s.min - sub : 0;
+  const miss = s.min && sub < s.min ? s.min - sub : 0;
   return (
     <dl className="ship">
-      <div>
+      <div data-far={(!ask && b.far) || undefined}>
         <dt>
           <Icon n="truck" />
           أجرة التوصيل
         </dt>
-        <dd>{s.fee ? `${fmt(s.fee)} د.ع` : 'مجاني'}</dd>
+        <dd>
+          {ask ? (
+            <>
+              {hi === lo ? (lo ? `${fmt(lo)} د.ع` : 'مجاني') : lo ? `${fmt(lo)} إلى ${fmt(hi)} د.ع` : `مجاني إلى ${fmt(hi)} د.ع`}
+              <small>حسب منطقتك</small>
+            </>
+          ) : b.far ? (
+            `ما يوصل إلى ${area.trim()}`
+          ) : b.fee ? (
+            `${fmt(b.fee)} د.ع`
+          ) : (
+            'مجاني'
+          )}
+        </dd>
       </div>
       <div>
         <dt>
@@ -68,7 +85,7 @@ export const Cash = ({ g, cut }: { g: Basket[]; cut?: Map<string, number> }) => 
     {g.map((b) => (
       <li key={b.shop.id}>
         <Link href={`/store/?id=${b.shop.id}`}>{b.shop.name}</Link>
-        <b>{fmt(b.sub + b.shop.fee - (cut?.get(b.shop.id) ?? 0))}</b>
+        <b>{fmt(b.sub + b.fee - (cut?.get(b.shop.id) ?? 0))}</b>
       </li>
     ))}
   </ul>

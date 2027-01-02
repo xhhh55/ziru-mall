@@ -1,7 +1,7 @@
 // إعدادات الموقع اللي تتحكم بيها اللوحة: أقسام الرئيسية، القطاعات، الصور، التواصل، واستقبال الطلبات.
 // الموقع واللوحة يقرون من هنا، وكل قيمة تتنظف قبل ما تنعرض. الفارغ يرجع للأصلي
 import { arr, obj, str } from './base';
-import type { DeptKey, Item, SpaceKey } from './types';
+import type { DeptKey, Extra, Item, SpaceKey } from './types';
 
 export type SectorKey = 'home' | 'trade' | 'serve';
 export interface Sector {
@@ -28,7 +28,9 @@ export const SECTORS: Sector[] = [
 export const isSector = (v: unknown): v is SectorKey => v === 'home' || v === 'trade' || v === 'serve';
 /** مواد البناء والتأسيس تنفع أي مشروع */
 const ALL: DeptKey[] = ['tiles', 'marble', 'paint', 'wood', 'plumb', 'bath', 'light', 'elec', 'cool', 'alum', 'gyps', 'insul', 'plaster', 'tools', 'power', 'clad'];
-export const autoSectors = (d: DeptKey): SectorKey[] => (ALL.includes(d) ? ['home', 'trade', 'serve'] : SECTORS.filter((s) => s.d.includes(d)).map((s) => s.k));
+/** قطاعات الأقسام اللي انضافت من اللوحة (setDepts بالكتالوج يعبّيها) */
+export const XSEC = new Map<string, SectorKey[]>();
+export const autoSectors = (d: DeptKey): SectorKey[] => XSEC.get(d) ?? (ALL.includes(d) ? ['home', 'trade', 'serve'] : SECTORS.filter((s) => s.d.includes(d)).map((s) => s.k));
 
 export type SectionKey = 'ads' | 'stores' | 'sectors' | 'quote' | 'show' | 'deals' | 'seen' | 'depts' | 'rooms' | 'film' | 'wall' | 'calc';
 /** ترتيب الرئيسية الأصلي. free = عنوانه ينكتب من اللوحة */
@@ -89,6 +91,8 @@ export interface Config {
   /** محلات العرض المدموجة بالموقع مخفية، لأنها صارت بالقاعدة أو انحذفت */
   hide: boolean;
   rules: Rules;
+  /** أقسام انضافت من اللوحة */
+  depts: Extra[];
 }
 
 const PIC = /^(ads|pics|shops\/[\w-]{1,40})\/[\w-]{1,60}$/;
@@ -132,7 +136,13 @@ export function cleanConfig(site: unknown): Config {
   const st = obj(r.settings);
   const strip = obj(h.strip);
   const ru = obj(r.rules);
+  const depts = arr(obj(r.depts).list)
+    .map(obj)
+    .filter((d) => /^x[a-z0-9]{3,11}$/.test(String(d.k)) && str(d.n, 24).trim())
+    .slice(0, 40)
+    .map((d): Extra => ({ k: String(d.k), n: str(d.n, 24).trim(), g: str(d.g, 10), t: str(d.t, 90).trim(), ph: okPic(d.ph) ? d.ph : null, s: arr(d.s).filter(isSector) }));
   return {
+    depts,
     home: saved,
     strip: { on: strip.on === true && !!str(strip.t, 90).trim(), t: str(strip.t, 90).trim(), go: str(strip.go, 60) },
     sectors: Object.fromEntries(SECTORS.map((s) => [s.k, { n: str(obj(sec[s.k]).n, 20).trim() || s.n, t: str(obj(sec[s.k]).t, 120).trim() || s.t }])) as Config['sectors'],

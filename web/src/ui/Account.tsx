@@ -3,12 +3,15 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { showPhone, when } from '@/lib/base';
+import { hrefOf } from '@/lib/config';
 import { cleanAddr, deleteAccount, FLOORS, okMail, readNotes, saveAccount, signOut, toast, useMall } from '@/lib/engine';
 import type { Account, Offer } from '@/lib/types';
+import { GOVS } from '@/lib/zone';
 import { AREAS, Auth } from './Auth';
 import { Grid, Sheet } from './bits';
 import { Icon } from './Icon';
 import { Mark, Word } from './Logo';
+import { News } from './Ping';
 import { Backdrop } from './Stores';
 
 function Details({ a }: { a: Account }) {
@@ -28,7 +31,9 @@ function Details({ a }: { a: Account }) {
     );
     setBusy(false);
   };
-  const addr = (i: number, k: 'n' | 'area' | 'mark' | 'floor', v: string): void => setF({ ...f, addrs: f.addrs.map((x, j) => (j === i ? { ...x, [k]: v } : x)) });
+  /* تغيّر المكان؟ الدبوس القديم ما يبقى عليه */
+  const addr = (i: number, k: 'n' | 'gov' | 'area' | 'mark' | 'floor', v: string): void =>
+    setF({ ...f, addrs: f.addrs.map((x, j) => (j === i ? { ...x, [k]: v, ...(k === 'n' || k === 'floor' ? {} : { geo: undefined }) } : x)) });
   return (
     <form className="box" onSubmit={(e) => void save(e)} noValidate>
       <h2>بياناتي</h2>
@@ -49,6 +54,14 @@ function Details({ a }: { a: Account }) {
           <label>
             اسمه
             <input value={x.n} maxLength={20} placeholder="البيت، المحل" onChange={(e) => addr(i, 'n', e.target.value)} />
+          </label>
+          <label>
+            المحافظة
+            <select value={x.gov} onChange={(e) => addr(i, 'gov', e.target.value)}>
+              {GOVS.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
           </label>
           <label>
             المنطقة
@@ -158,7 +171,14 @@ export function Me() {
               <li key={n.id}>
                 <b>{n.title}</b>
                 <p>{n.body}</p>
-                <small>{when(n.created_at)}</small>
+                <small>
+                  {when(n.created_at)}
+                  {n.kind === 'news' && hrefOf(n.ref) ? (
+                    <Link className="lnk" href={hrefOf(n.ref)!}>
+                      شوف العرض
+                    </Link>
+                  ) : null}
+                </small>
               </li>
             ))
           ) : (
@@ -168,6 +188,7 @@ export function Me() {
       ) : (
         <>
           <Details a={acct} />
+          <News />
           <div className="prow">
             <button type="button" className="btn k" onClick={() => void signOut().then(() => location.assign(`${process.env.NEXT_PUBLIC_BASE}/`))}>
               <Icon n="out" />

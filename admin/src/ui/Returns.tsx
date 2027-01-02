@@ -9,7 +9,7 @@ import { can, useAct, useApp, useLoad, useMe } from '~/lib/app';
 import { ago, wa, type OrderRow } from '~/lib/data';
 import { rpc } from '~/lib/db';
 import { askText, Btn, Empty, Field, Head, Money, Num, Seg, Sheet, Switch, Wait } from './kit';
-import { siteAll } from './Site';
+import { siteAll } from '~/lib/data';
 import { Icon } from './Icon';
 
 export interface Ret extends Omit<Return, 'items'> {

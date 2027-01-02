@@ -182,7 +182,8 @@ const index = (x: Offer): Map<string, number> => {
   put(x.n, 6);
   put(x.n.split(' ')[0]!, 7.5);
   put((x.im && KW[x.im]) || '', 3.6);
-  put(DEPTS[x.d], 3);
+  put(DEPTS[x.d] ?? '', 3);
+  for (const v of x.vs ?? []) put(`${v.o.c ?? ''} ${v.o.s ?? ''}`, 3.4);
   put(x.shop.name, 1.6);
   put(x.shop.area, 1.2);
   idx.set(x, d);

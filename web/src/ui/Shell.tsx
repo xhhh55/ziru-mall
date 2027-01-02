@@ -8,10 +8,11 @@ import { DEPTS } from '@/lib/catalog';
 import { hrefOf, SECTORS } from '@/lib/config';
 import { lines, start, useMall, useToast } from '@/lib/engine';
 import { LAWS } from '@/lib/legal';
-import { own } from '@/lib/pics';
 import { watchInstall } from '@/lib/push';
+import { DeptShot } from './bits';
 import { Icon, type IconName } from './Icon';
 import { Mark, Word } from './Logo';
+import { Picker } from './Opts';
 import { Install } from './Ping';
 import { Finder, Seek } from './Search';
 
@@ -87,7 +88,7 @@ function Menu({ path, shut }: { path: string; shut: () => void }) {
           {cat.groups.map((g) => (
             <li key={g.k}>
               <Link href={`/market/?g=${g.k}`} onClick={shut}>
-                <img src={own(cfg, `dept.${g.k}`) ?? asset(`img/c/${g.k}-s.webp`)} width={420} height={560} alt="" loading="lazy" decoding="async" />
+                <DeptShot k={g.k} />
                 <b>{g.n}</b>
               </Link>
               <div>
@@ -306,6 +307,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Suspense>
         <Finder />
       </Suspense>
+      <Picker />
       <ToastBar />
     </>
   );

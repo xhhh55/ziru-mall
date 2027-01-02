@@ -11,7 +11,7 @@ import { accounts, db, must, rpc } from '~/lib/db';
 import { ask, Btn, Empty, Field, Head, Seek, Sheet, Switch, Wait } from './kit';
 import { Pass, type NewPass } from './Pass';
 import { ShopLink } from './Poster';
-import { checkShop, ShopEdit, ShopFields, shopVals } from './ShopForm';
+import { checkShop, packShop, ShopEdit, ShopFields, shopVals } from './ShopForm';
 import { Icon } from './Icon';
 
 interface Join {
@@ -243,7 +243,7 @@ function OpenShop({ j, onClose, done }: { j: Join | null; onClose: () => void; d
               checkShop(v);
               let id = sid;
               if (!id) {
-                id = await rpc<string>('open_shop', { s: { ...v, phone: digits(v.phone), live, ...(j ? { join: j.id } : {}) } });
+                id = await rpc<string>('open_shop', { s: { ...packShop(v), live, ...(j ? { join: j.id } : {}) } });
                 setSid(id);
               }
               let p: NewPass | null = null;

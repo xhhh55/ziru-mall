@@ -2,14 +2,13 @@
 // صور الموقع: أي صورة تتبدل من هنا، وترجع للأصلية بضغطة
 import { useRef, useState } from 'react';
 import { asset } from '@/lib/base';
-import { GROUPS } from '@/lib/catalog';
+import { BASE_GROUPS } from '@/lib/catalog';
 import { SECTORS } from '@/lib/config';
 import { useAct, useApp, useLoad } from '~/lib/app';
-import { shops } from '~/lib/data';
+import { shops, siteAll } from '~/lib/data';
 import { media, shrink, upload, wipe } from '~/lib/db';
 import { ask, Btn, Head, Seg, Wait } from './kit';
 import { siteSet } from './Ads';
-import { siteAll } from './Site';
 
 type Tab = 'dept' | 'sector' | 'face';
 interface Slot {
@@ -19,7 +18,7 @@ interface Slot {
 }
 export const SECTOR_PIC: Record<string, string> = { home: 'img/rm/salon-w.webp', trade: 'img/rm/cafe-w.webp', serve: 'img/rm/barber-w.webp' };
 const SAY: Record<Tab, string> = {
-  dept: 'صورة كل قسم بالرئيسية وبالقائمة. بالعرض 1600×1000 أو أكبر.',
+  dept: 'صورة كل قسم بالرئيسية وبالقائمة. القسم اللي ضفته إنت صورته من «الواجهة والتواصل». بالعرض 1600×1000 أو أكبر.',
   sector: 'صورة سكني وتجاري وخدمي. بالعرض 1600×1000 أو أكبر.',
   face: 'واجهة كل محل بالرئيسية وبصفحة المحلات. بالعرض 1200×900 أو أكبر.',
 };
@@ -83,7 +82,7 @@ export function Pics() {
         {(d) => {
           const l: Slot[] =
             tab === 'dept'
-              ? GROUPS.map((g) => ({ k: `dept.${g.k}`, n: g.n, src: asset(`img/c/${g.k}-w.webp`) }))
+              ? BASE_GROUPS.map((g) => ({ k: `dept.${g.k}`, n: g.n, src: asset(`img/c/${g.k}-w.webp`) }))
               : tab === 'sector'
                 ? SECTORS.map((s) => ({ k: `sector.${s.k}`, n: s.n, src: asset(SECTOR_PIC[s.k]!) }))
                 : d.shops.map((s) => ({ k: `face.${s.id}`, n: s.name, src: asset(`img/f/${/^s\d+$/.test(s.id) ? s.id : 'new'}.webp`) }));

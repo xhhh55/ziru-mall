@@ -50,6 +50,7 @@ const BOSS: [string, Page[]][] = [
       { h: '/ads/', t: 'الإعلانات', i: 'play', p: 'site' },
       { h: '/site/', t: 'الواجهة والتواصل', i: 'wall', p: 'site' },
       { h: '/pics/', t: 'صور الموقع', i: 'img', p: 'site' },
+      { h: '/news/', t: 'إشعار للزبائن', i: 'send', p: 'owner' },
     ],
   ],
   [

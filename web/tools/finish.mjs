@@ -18,7 +18,8 @@ for (const f of files(OUT).filter((x) => x.endsWith('.html'))) {
     "default-src 'none'",
     `script-src 'self' ${hash.join(' ')}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https://${API}`,
+    /* مربعات الخريطة بصفحة إتمام الطلب */
+    `img-src 'self' data: blob: https://${API}${process.argv[2] === 'admin' ? '' : ' https://tile.openstreetmap.org'}`,
     `media-src 'self' https://${API}${process.argv[2] === 'admin' ? ' blob:' : ''}`,
     "font-src 'self'",
     `connect-src 'self' blob: https://${API} wss://${API}`,
